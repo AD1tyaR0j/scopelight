@@ -96,7 +96,7 @@ textarea::-webkit-scrollbar { width: 10px; height: 10px; }
 .sync-tl::-webkit-scrollbar-track,
 .diff pre::-webkit-scrollbar-track,
 textarea::-webkit-scrollbar-track { background: var(--sb-track); border: 0; border-radius: 999px; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 72px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font);
   -webkit-font-smoothing: antialiased; }
@@ -324,7 +324,7 @@ kbd { font-family: var(--mono); font-size: .75rem; padding: 1px 6px; border-radi
 .pane-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .pane-head h2 { font-size: 1rem; }
 .legend { display: flex; gap: 6px; flex-wrap: wrap; font-size: .78rem; }
-.original { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; max-height: 66vh; overflow: auto; font-size: 1rem;
+.original { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; max-height: 66vh; overflow: auto; overscroll-behavior: contain; font-size: 1rem;
   padding: 14px 16px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; }
 .reply-sep { display: inline-block; color: var(--accent); font-weight: 600; font-size: .85rem; }
 .flash { animation: flash 1.4s ease-out; }
@@ -690,7 +690,7 @@ body.demo-on .app-foot { padding-bottom: 110px; }
   box-shadow: var(--shadow-lg); display: flex; flex-direction: column; animation: slideIn .3s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--border); }
-.drawer-body { padding: 16px 20px; overflow: auto; display: grid; gap: 10px; align-content: start; }
+.drawer-body { padding: 16px 20px; overflow: auto; overscroll-behavior: contain; display: grid; gap: 10px; align-content: start; }
 .brief-card { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); display: grid; gap: 6px; }
 .brief-card .t { font-weight: 600; overflow-wrap: anywhere; }
 .brief-card .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
@@ -958,7 +958,7 @@ mark.sg.info, mark.sg.muted { background: var(--accent-soft); color: var(--accen
 /* ===================== conversation sync ===================== */
 .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--miss-line); display: inline-block; }
 .sync-dlg { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 0; border: 1px solid var(--border); border-radius: 18px;
-  background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
+  overscroll-behavior: contain; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
 .sync-dlg::backdrop { background: rgba(10, 15, 26, .45); backdrop-filter: blur(3px); }
 .sync-in { padding: 20px 22px 24px; display: grid; gap: 14px; }
 .sync-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
