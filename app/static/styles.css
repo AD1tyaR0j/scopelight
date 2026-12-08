@@ -90,7 +90,7 @@ button:disabled { opacity: .6; cursor: progress; }
 .btn-lg { padding: 13px 22px; font-size: 1rem; border-radius: 11px; }
 .btn-ghost { background: transparent; }
 .btn svg, button svg { width: 16px; height: 16px; flex: none; }
-.chip { padding: 5px 12px; border-radius: 999px; font-size: .85rem; background: var(--surface); }
+.chip { padding: 5px 12px; border-radius: 999px; font-size: .85rem; background: var(--surface); user-select: none; }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .8rem;
   border: 1px solid var(--border); color: var(--text-2); background: var(--surface); white-space: nowrap; }
 .badge.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
@@ -280,7 +280,7 @@ kbd { font-family: var(--mono); font-size: .75rem; padding: 1px 6px; border-radi
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; outline: 3px solid var(--flash); } }
 
 .tabs { display: flex; gap: 2px; padding: 4px; background: var(--bg-2); border-radius: 11px; overflow-x: auto; margin-bottom: 16px; }
-.tabs [role="tab"] { border: 0; background: transparent; padding: 7px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; white-space: nowrap; flex: 1 0 auto; }
+.tabs [role="tab"] { border: 0; background: transparent; padding: 7px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; white-space: nowrap; flex: 1 0 auto; user-select: none; }
 .tabs [role="tab"][aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
 .tabs .count { font-size: .72rem; padding: 0 6px; border-radius: 999px; background: var(--bg-2); color: var(--muted); }
 .tabs [aria-selected="true"] .count { background: var(--accent-soft); color: var(--accent); }
