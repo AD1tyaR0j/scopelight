@@ -17,10 +17,51 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap">
   <link rel="stylesheet" href="/static/sketch.css?v=3">
   <script src="/static/theme.js"></script>
+  <script>
+    (function () {
+      try {
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.webdriver || location.hash) {
+          document.documentElement.classList.add("sl-no-intro");
+        } else {
+          document.documentElement.classList.add("sl-intro-lock");
+        }
+      } catch (e) { document.documentElement.classList.add("sl-no-intro"); }
+    })();
+  </script>
+  <noscript><style>.sl-intro{display:none!important}</style></noscript>
+  <script src="/static/intro.js" defer></script>
   <script src="/static/fx.js" defer></script>
   <script src="/static/account.js"></script>
 </head>
 <body>
+  <div class="sl-intro" id="sl-intro" role="dialog" aria-label="Scopelight welcome animation">
+    <div class="sl-intro-inner">
+      <button type="button" class="sl-intro-btn" id="sl-intro-enter" aria-label="Enter Scopelight home page">
+        <svg class="sl-intro-svg" aria-hidden="true" viewBox="-3 -3 70 70" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <g stroke="#fffdf8" stroke-width="8.5" fill="#fffdf8">
+            <path d="M8.5 11.5 Q8 8.6 11 8.4 L47.5 6.6 Q50.6 6.5 50.8 9.6 L52.6 42 Q52.8 45 49.8 45.3 L13.4 48.2 Q10.4 48.4 10.2 45.4 Z"/>
+            <path d="M50.5 50.5 L59 59" stroke-width="12"/><circle cx="42" cy="42" r="12.4"/>
+          </g>
+          <path class="sl-note" d="M8.5 11.5 Q8 8.6 11 8.4 L47.5 6.6 Q50.6 6.5 50.8 9.6 L52.6 42 Q52.8 45 49.8 45.3 L13.4 48.2 Q10.4 48.4 10.2 45.4 Z" fill="#ffe066" stroke="#1c1b1f" stroke-width="3"/>
+          <path d="M22 5.2 L36.5 4.6 L36.8 10.4 L22.2 11 Z" fill="#fff" fill-opacity=".75" stroke="#1c1b1f" stroke-width="1.4"/>
+          <path class="sl-hl h1" d="M15 20.5 L41 19.2" stroke="#51cf66" stroke-width="5.5"/>
+          <path class="sl-hl h2" d="M15.6 29 L32 28.2" stroke="#fab005" stroke-width="5.5"/>
+          <path class="sl-hl h3" d="M16 37.2 L27 36.7" stroke="#ff6b6b" stroke-width="3" stroke-dasharray="3.2 3.4"/>
+          <g class="sl-lens">
+            <path d="M50.5 50.5 L59 59" stroke="#1c1b1f" stroke-width="6.5"/>
+            <circle cx="42" cy="42" r="12.4" fill="#fffdf8" stroke="#1c1b1f" stroke-width="3.6"/>
+            <path class="sl-check" d="M36.4 42.4 L40.6 46.4 L48 37.8" stroke="#2f9e44" stroke-width="3.6"/>
+            <path d="M35.2 36.2 Q37.6 33.4 41.2 33.2" stroke="#a5d8ff" stroke-width="2.4"/>
+            <path class="sl-ray" d="M55.6 26.8 L58.6 23.4 M57.8 31.8 L62 30.8" stroke="#fab005" stroke-width="2.6"/>
+          </g>
+        </svg>
+      </button>
+      <div class="sl-intro-name">Scope<span>light</span></div>
+      <p class="sl-intro-tag">Vague requests in. Clear briefs out.</p>
+      <div class="sl-intro-bar" aria-hidden="true"><span></span></div>
+      <p class="sl-intro-hint">Click the logo or wait a moment…</p>
+    </div>
+  </div>
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="nav">
