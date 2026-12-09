@@ -5,11 +5,19 @@
   // ---- scroll progress bar in the nav
   var bar = document.querySelector(".nav .progress");
   if (bar) {
-    var onScroll = function () {
+    var pending = false;
+    var updateProgress = function () {
+      pending = false;
       var max = document.documentElement.scrollHeight - innerHeight;
       bar.style.transform = "scaleX(" + (max > 0 ? Math.min(1, scrollY / max) : 0) + ")";
     };
-    addEventListener("scroll", onScroll, { passive: true }); onScroll();
+    var onScroll = function () {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(updateProgress);
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+    updateProgress();
   }
 
   // ---- hero spotlight that follows the pointer (the "light" in Scopelight)
