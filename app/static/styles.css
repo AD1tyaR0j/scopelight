@@ -100,7 +100,7 @@ html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-t
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font);
   -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { line-height: 1.2; letter-spacing: -.015em; margin: 0; }
+h1, h2, h3 { line-height: 1.2; letter-spacing: -.015em; margin: 0; text-wrap: balance; }
 p { margin: 0; }
 a { color: var(--accent); }
 .small { font-size: .85rem; }
@@ -142,7 +142,7 @@ button:disabled { opacity: .6; cursor: progress; }
 .btn-lg { padding: 13px 22px; font-size: 1rem; border-radius: 11px; }
 .btn-ghost { background: transparent; }
 .btn svg, button svg { width: 16px; height: 16px; flex: none; }
-.chip { padding: 5px 12px; border-radius: 999px; font-size: .85rem; background: var(--surface); }
+.chip { padding: 5px 12px; border-radius: 999px; font-size: .85rem; background: var(--surface); user-select: none; }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .8rem;
   border: 1px solid var(--border); color: var(--text-2); background: var(--surface); white-space: nowrap; }
 .badge.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
