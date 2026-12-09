@@ -21,6 +21,12 @@
   --miss-bg: var(--hl-p); --miss-fg: #5c1414; --miss-line: #e03131;
   --ex-bg: #e9ecef; --ex-fg: #343a40; --flash: #ffe066;
   --shadow-sm: none; --shadow: var(--shadow-ink-sm); --shadow-lg: var(--shadow-ink);
+  --sb-track: var(--paper-2);
+  --sb-rail: rgba(28, 27, 31, .22);
+  --sb-thumb: #dfd6c3;
+  --sb-thumb-border: #1c1b1f;
+  --sb-thumb-hover: var(--hl-y);
+  --sb-thumb-active: var(--hl-b);
 }
 /* chalkboard at night */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -29,6 +35,12 @@
   --surface-2: #262f29; --text-2: #d9d4c6; --muted: #a8a394; --accent: #74c0fc; --accent-2: #a5d8ff; --accent-3: #66d9e8; --accent-soft: #1c3a52; --accent-text: #11161a;
   --ok-bg: rgba(140, 233, 154, .28); --ok-fg: #c3fad0; --warn-bg: rgba(255, 224, 102, .3); --warn-fg: #ffec99;
   --miss-bg: rgba(255, 168, 168, .28); --miss-fg: #ffd0d0; --ex-bg: rgba(255, 255, 255, .1); --ex-fg: #dee2e6; --flash: #8a6d00;
+  --sb-track: #171d1a;
+  --sb-rail: rgba(236, 231, 216, .22);
+  --sb-thumb: #313d36;
+  --sb-thumb-border: #ece7d8;
+  --sb-thumb-hover: #ffe066;
+  --sb-thumb-active: #74c0fc;
 } }
 :root[data-theme="dark"] {
   --paper: #1d2420; --paper-2: #242c27; --card: #222a25; --ink: #ece7d8; --ink-2: #c9c4b5; --ink-soft: rgba(236, 231, 216, .22);
@@ -36,6 +48,12 @@
   --surface-2: #262f29; --text-2: #d9d4c6; --muted: #a8a394; --accent: #74c0fc; --accent-2: #a5d8ff; --accent-3: #66d9e8; --accent-soft: #1c3a52; --accent-text: #11161a;
   --ok-bg: rgba(140, 233, 154, .28); --ok-fg: #c3fad0; --warn-bg: rgba(255, 224, 102, .3); --warn-fg: #ffec99;
   --miss-bg: rgba(255, 168, 168, .28); --miss-fg: #ffd0d0; --ex-bg: rgba(255, 255, 255, .1); --ex-fg: #dee2e6; --flash: #8a6d00;
+  --sb-track: #171d1a;
+  --sb-rail: rgba(236, 231, 216, .22);
+  --sb-thumb: #313d36;
+  --sb-thumb-border: #ece7d8;
+  --sb-thumb-hover: #ffe066;
+  --sb-thumb-active: #74c0fc;
 }
 
 /* ---------- paper ---------- */
@@ -105,11 +123,18 @@ mark.hl.confirmed { --hl: var(--hl-g); } mark.hl.unclear { --hl: var(--hl-y); } 
 .nav-links a:not(.btn) { font-family: var(--hand); font-size: 1.05rem; }
 
 /* ---------- tabs: notebook dividers ---------- */
-.tabs { background: transparent !important; gap: 4px !important; padding: 0 !important; border-bottom: 2px solid var(--ink); border-radius: 0 !important; overflow-x: auto; }
+.tabs-bar { background: transparent !important; padding: 0 !important; gap: 6px !important; align-items: flex-end !important; border-bottom: 2px solid var(--ink); border-radius: 0 !important; margin-bottom: 16px; }
+.tabs { background: transparent !important; gap: 4px !important; padding: 2px 0 0 !important; border-bottom: 0 !important; border-radius: 0 !important;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none; }
+.tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .tabs [role="tab"] { border: 2px solid var(--ink) !important; border-bottom: 0 !important; border-radius: 14px 18px 0 0 / 12px 14px 0 0 !important;
-  background: var(--paper-2) !important; margin-bottom: -2px; font-family: var(--hand); font-weight: 700; font-size: 1rem; color: var(--ink-2) !important; }
+  background: var(--paper-2) !important; margin-bottom: 0; font-family: var(--hand); font-weight: 700; font-size: 1rem; color: var(--ink-2) !important; }
 .tabs [role="tab"][aria-selected="true"] { background: var(--card) !important; color: var(--ink) !important; box-shadow: inset 0 5px 0 var(--hl-y) !important; }
 .tabs .count { border: 1.4px solid var(--ink); background: var(--card) !important; color: var(--ink) !important; }
+.tabs-nav { width: 32px; height: 32px; margin-bottom: 5px; border: 2px solid var(--ink) !important; border-radius: var(--rough-2) !important;
+  background: var(--card) !important; color: var(--ink) !important; box-shadow: var(--shadow-ink-sm) !important; }
+.tabs-nav:hover:not(:disabled) { background: var(--hl-y) !important; color: #1c1b1f !important; }
+.tabs-nav:disabled { opacity: .35; box-shadow: none !important; transform: none !important; cursor: default; }
 
 /* ---------- workspace bits ---------- */
 .composer h1, .pane-head h2 { font-size: 1.6rem; }

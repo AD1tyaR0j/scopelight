@@ -71,7 +71,12 @@ def test_rate_limit(monkeypatch):
 
 def test_favicon_and_manifest():
     assert client.get("/favicon.ico").headers["content-type"] == "image/png"
-    assert client.get("/static/manifest.webmanifest").json()["name"] == "Scopelight"
+    manifest = client.get("/static/manifest.webmanifest").json()
+    assert manifest["name"] == "Scopelight"
+    assert all("?v=" in icon["src"] for icon in manifest["icons"])
+    for page in ("/", "/app", "/login", "/eval", "/answer", "/proposal"):
+        html = client.get(page).text
+        assert '/static/icon.svg?v=' in html and '/static/icon-32.png?v=' in html
 
 
 def test_auth_pages_served():

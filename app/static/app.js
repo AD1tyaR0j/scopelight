@@ -269,15 +269,63 @@ $("[data-download]").addEventListener("click", () => {
 });
 
 /* ---------- tabs ---------- */
+const tablist = $(".tabs");
+const tabsPrev = $("#tabs-prev");
+const tabsNext = $("#tabs-next");
 const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+function updateTabNav() {
+  if (!tablist || !tabsPrev || !tabsNext) return;
+  const max = Math.max(0, tablist.scrollWidth - tablist.clientWidth);
+  const overflows = max > 2;
+  tabsPrev.hidden = !overflows;
+  tabsNext.hidden = !overflows;
+  const hasLeft = tablist.scrollLeft > 2;
+  const hasRight = overflows && tablist.scrollLeft < max - 2;
+  tabsPrev.disabled = !hasLeft;
+  tabsNext.disabled = !hasRight;
+  tablist.classList.toggle("fade-left", hasLeft && !hasRight);
+  tablist.classList.toggle("fade-right", !hasLeft && hasRight);
+  tablist.classList.toggle("fade-both", hasLeft && hasRight);
+}
+
+function scrollTabIntoView(tab) {
+  if (!tablist || !tab) return;
+  const pad = 8;
+  const tabRect = tab.getBoundingClientRect();
+  const listRect = tablist.getBoundingClientRect();
+  if (!listRect.width) return;
+  const left = tabRect.left - listRect.left + tablist.scrollLeft;
+  const right = left + tabRect.width;
+  let target = tablist.scrollLeft;
+  if (left < tablist.scrollLeft) target = Math.max(0, left - pad);
+  else if (right > tablist.scrollLeft + tablist.clientWidth) target = right - tablist.clientWidth + pad;
+  if (target !== tablist.scrollLeft) {
+    tablist.scrollTo({ left: target, behavior: reduceMotion() ? "auto" : "smooth" });
+  }
+}
+
+function slideTabs(dir) {
+  if (!tablist) return;
+  const step = Math.max(160, Math.round(tablist.clientWidth * 0.55));
+  tablist.scrollBy({ left: dir * step, behavior: reduceMotion() ? "auto" : "smooth" });
+}
+
 function selectTab(id) {
+  let active = null;
   tabs.forEach((t) => {
     const on = t.id === id;
     t.setAttribute("aria-selected", String(on));
     t.tabIndex = on ? 0 : -1;
     document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    if (on) active = t;
+  });
+  requestAnimationFrame(() => {
+    scrollTabIntoView(active);
+    updateTabNav();
   });
 }
+
 tabs.forEach((t, n) => {
   t.addEventListener("click", () => selectTab(t.id));
   t.addEventListener("keydown", (e) => {
@@ -285,6 +333,16 @@ tabs.forEach((t, n) => {
     if (d) { const nt = tabs[(n + d + tabs.length) % tabs.length]; selectTab(nt.id); nt.focus(); e.preventDefault(); }
   });
 });
+
+if (tabsPrev && tabsNext && tablist) {
+  tabsPrev.addEventListener("click", () => slideTabs(-1));
+  tabsNext.addEventListener("click", () => slideTabs(1));
+  tablist.addEventListener("scroll", updateTabNav, { passive: true });
+  window.addEventListener("resize", updateTabNav, { passive: true });
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(updateTabNav).observe(tablist);
+  }
+}
 
 /* ---------- client reply loop ---------- */
 $("#update").addEventListener("click", async () => {

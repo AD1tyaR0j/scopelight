@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scopelight Workspace</title>
   <meta name="description" content="Review a client request: confirmed, unclear and missing details, an editable brief, a checklist and questions to send.">
-  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-  <link rel="icon" href="/static/icon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg?v=4" type="image/svg+xml">
+  <link rel="icon" href="/static/icon-32.png?v=4" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=4">
+  <link rel="manifest" href="/static/manifest.webmanifest?v=4">
   <meta name="theme-color" content="#fbf8f1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=3">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/static/sketch.css">
+  <link rel="stylesheet" href="/static/sketch.css?v=3">
   <script src="/static/theme.js"></script>
   <script src="/static/fx.js" defer></script>
 </head>
@@ -167,16 +167,24 @@
         </section>
 
         <section class="card pane">
-          <div class="tabs" role="tablist" aria-label="Results">
-            <button role="tab" id="tab-review" aria-controls="p-review" aria-selected="true">Review <span class="count" id="c-review"></span></button>
-            <button role="tab" id="tab-brief" aria-controls="p-brief" aria-selected="false" tabindex="-1">Brief</button>
-            <button role="tab" id="tab-checklist" aria-controls="p-checklist" aria-selected="false" tabindex="-1">Checklist <span class="count" id="c-checklist"></span></button>
-            <button role="tab" id="tab-questions" aria-controls="p-questions" aria-selected="false" tabindex="-1">Questions <span class="count" id="c-questions"></span></button>
-            <button role="tab" id="tab-reply" aria-controls="p-reply" aria-selected="false" tabindex="-1">Client reply</button>
-            <button role="tab" id="tab-estimate" aria-controls="p-estimate" aria-selected="false" tabindex="-1"><span class="new-dot" aria-hidden="true"></span>Estimate</button>
-            <button role="tab" id="tab-proposal" aria-controls="p-proposal" aria-selected="false" tabindex="-1"><span class="new-dot" aria-hidden="true"></span>Proposal</button>
-            <button role="tab" id="tab-scope" aria-controls="p-scope" aria-selected="false" tabindex="-1"><span class="new-dot" aria-hidden="true"></span>Scope guard</button>
-            <button role="tab" id="tab-agent" aria-controls="p-agent" aria-selected="false" tabindex="-1"><span class="spark" aria-hidden="true">✦</span> Agent</button>
+          <div class="tabs-bar">
+            <button type="button" class="tabs-nav tabs-prev" id="tabs-prev" aria-label="Slide tabs left" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <div class="tabs" role="tablist" aria-label="Results">
+              <button role="tab" id="tab-review" aria-controls="p-review" aria-selected="true">Review <span class="count" id="c-review"></span></button>
+              <button role="tab" id="tab-brief" aria-controls="p-brief" aria-selected="false" tabindex="-1">Brief</button>
+              <button role="tab" id="tab-checklist" aria-controls="p-checklist" aria-selected="false" tabindex="-1">Checklist <span class="count" id="c-checklist"></span></button>
+              <button role="tab" id="tab-questions" aria-controls="p-questions" aria-selected="false" tabindex="-1">Questions <span class="count" id="c-questions"></span></button>
+              <button role="tab" id="tab-reply" aria-controls="p-reply" aria-selected="false" tabindex="-1">Client reply</button>
+              <button role="tab" id="tab-estimate" aria-controls="p-estimate" aria-selected="false" tabindex="-1"><span class="new-dot" aria-hidden="true"></span>Estimate</button>
+              <button role="tab" id="tab-proposal" aria-controls="p-proposal" aria-selected="false" tabindex="-1"><span class="new-dot" aria-hidden="true"></span>Proposal</button>
+              <button role="tab" id="tab-scope" aria-controls="p-scope" aria-selected="false" tabindex="-1"><span class="new-dot" aria-hidden="true"></span>Scope guard</button>
+              <button role="tab" id="tab-agent" aria-controls="p-agent" aria-selected="false" tabindex="-1"><span class="spark" aria-hidden="true">✦</span> Agent</button>
+            </div>
+            <button type="button" class="tabs-nav tabs-next" id="tabs-next" aria-label="Slide tabs right" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
           </div>
 
           <div role="tabpanel" id="p-review" aria-labelledby="tab-review"></div>
@@ -283,7 +291,7 @@
   </div>
   <footer class="app-foot muted small">Scopelight makes drafts only. Review everything before sending it to a client.<br>Made by Team Quintet with the help of AI (Claude by Anthropic).</footer>
   <script src="/static/account.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=3"></script>
   <script src="/static/app-extras.js"></script>
   <script src="/static/app-pro.js"></script>
   <script src="/static/app-intake.js"></script>
