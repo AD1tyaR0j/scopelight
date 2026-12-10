@@ -8,28 +8,34 @@
   <link rel="icon" href="/static/icon.svg?v=4" type="image/svg+xml">
   <link rel="icon" href="/static/icon-32.png?v=4" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=4">
-  <link rel="manifest" href="/static/manifest.webmanifest?v=4">
+  <link rel="manifest" href="/static/manifest.webmanifest?v=5">
   <meta name="theme-color" content="#fbf8f1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/styles.css?v=3">
+  <link rel="stylesheet" href="/static/styles.css?v=5">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/static/sketch.css?v=3">
+  <link rel="stylesheet" href="/static/sketch.css?v=5">
   <script src="/static/theme.js"></script>
   <script>
     (function () {
       try {
-        if (matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.webdriver || location.hash) {
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
           document.documentElement.classList.add("sl-no-intro");
         } else {
+          if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+          var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+          if (nav && nav.type === "reload" && location.hash) {
+            history.replaceState(null, "", location.pathname + location.search);
+          }
+          window.scrollTo(0, 0);
           document.documentElement.classList.add("sl-intro-lock");
         }
       } catch (e) { document.documentElement.classList.add("sl-no-intro"); }
     })();
   </script>
   <noscript><style>.sl-intro{display:none!important}</style></noscript>
-  <script src="/static/intro.js" defer></script>
+  <script src="/static/intro.js?v=5" defer></script>
   <script src="/static/fx.js" defer></script>
   <script src="/static/account.js"></script>
 </head>
