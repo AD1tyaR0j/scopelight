@@ -5,15 +5,18 @@
   var intro = document.getElementById("sl-intro");
   var isLanding = Boolean(document.querySelector(".ch"));
 
-  // Mark same-tab navigation from the landing page so /app opens seamlessly without replaying the intro.
-  if (isLanding) {
+  function markNav(selector, key) {
     document.addEventListener("click", function (e) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      var link = e.target && e.target.closest ? e.target.closest('a[href^="/app"]') : null;
+      var link = e.target && e.target.closest ? e.target.closest(selector) : null;
       if (!link) return;
-      try { sessionStorage.setItem("sl_from_home", "1"); } catch (err) {}
+      try { sessionStorage.setItem(key, "1"); } catch (err) {}
     });
   }
+
+  // Keep transitions between / and /app seamless in the same tab without replaying the intro.
+  if (isLanding) markNav('a[href^="/app"]', "sl_from_home");
+  else markNav('a[href="/"], a[href^="/#"]', "sl_to_home");
 
   if (!intro || root.classList.contains("sl-no-intro")) {
     root.classList.remove("sl-intro-lock");

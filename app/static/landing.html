@@ -20,11 +20,14 @@
   <script>
     (function () {
       try {
-        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+        var fromApp = sessionStorage.getItem("sl_to_home");
+        if (fromApp) sessionStorage.removeItem("sl_to_home");
+        var isBackForward = nav && nav.type === "back_forward";
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches || fromApp || isBackForward) {
           document.documentElement.classList.add("sl-no-intro");
         } else {
           if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-          var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
           if (nav && nav.type === "reload" && location.hash) {
             history.replaceState(null, "", location.pathname + location.search);
           }
@@ -35,7 +38,7 @@
     })();
   </script>
   <noscript><style>.sl-intro{display:none!important}</style></noscript>
-  <script src="/static/intro.js?v=5" defer></script>
+  <script src="/static/intro.js?v=6" defer></script>
   <script src="/static/fx.js" defer></script>
   <script src="/static/account.js"></script>
 </head>
