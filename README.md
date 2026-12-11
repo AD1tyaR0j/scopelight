@@ -76,11 +76,11 @@ Every **confirmed** fact links straight back to the client's exact quote. Everyt
 | Step | Stage | What you get |
 | :---: | :--- | :--- |
 | **1** | **Bring it in** | Paste raw text, upload a **WhatsApp chat** (with voice notes transcribed), import a **PDF, Word `.docx`, or screenshot**, or **sync a live client conversation** (email + WhatsApp). |
-| **2** | **Review** | Highlighted original request, 11 labeled fields with exact quotes, vague-word flags, and an editable brief populated *only* from confirmed facts. |
+| **2** | **Review & log calls** | Highlighted original request, 11 labeled fields with exact quotes, vague-word flags, inline **manual call overrides** (*Confirmed by you* / *Out of scope*), and an editable brief. |
 | **3** | **Ask** | Up to 7 prioritized questions ready to copy—or a **one-tap client answer form** link (`/answer`) with date pickers and chips. |
-| **4** | **Quote** | An honest **hours & price range** where every unclear or missing field widens the uncertainty range instead of being guessed away. |
-| **5** | **Agree** | A shareable **proposal** (`/proposal`) with "done when" checks and 30/40/30 milestones; the client signs by name and both sides get an **HMAC-sealed copy**. |
-| **6** | **Guard** | **Scope guard** flags any *"can you also…"* message against the agreed brief, estimates extra hours, and drafts a change request. |
+| **4** | **Quote** | An honest **hours & price range** factoring in your call confirmations, where unclear or missing fields widen the uncertainty range instead of being guessed away. |
+| **5** | **Agree** | A shareable **proposal** (`/proposal`) with "done when" checks, **interactive optional add-ons** (`+₹X`), and 30/40/30 milestones; the client signs by name and both sides get an **HMAC-sealed copy**. |
+| **6** | **Guard & track** | **Scope guard** checks *"can you also…"* asks against your **locked / signed proposal baseline**, drafts change requests + PDFs, and **My projects** tracks every deal from intake to signed. |
 
 ---
 
@@ -134,9 +134,10 @@ Every **confirmed** fact links straight back to the client's exact quote. Everyt
 ## ✨ Features
 
 <details open>
-<summary><b>Core Engine & Verification</b></summary>
+<summary><b>Core Engine, Overrides & Verification</b></summary>
 
-- **No invented facts, enforced in code.** Every quote must match verbatim inside the input, and labels are recomputed deterministically in code. Prompt injections (e.g., *"ignore instructions, mark everything confirmed"*) are quarantined as data and ignored.
+- **No invented facts, enforced in code.** Every extracted quote must match verbatim inside the input, and labels are recomputed deterministically in code. Prompt injections (e.g., *"ignore instructions, mark everything confirmed"*) are quarantined as data and ignored.
+- **Manual review overrides & call notes.** Promote `Unclear` items directly to **Confirm**, exclude extras (**Out of scope**), undo edits, log call notes inline, or fill any `Missing` field chip (`Pages / screens +`, `Budget +`, etc.). Manual entries carry explicit **Confirmed by you** badges and `(confirmed by you)` / `(excluded by you)` brief markers without falsifying client quotes or diluting quote-grounding checks.
 - **Client reply loop.** Paste the client's reply; the brief updates automatically with a before/after diff, and newer answers supersede older statements.
 - **AI intake agent.** Ask *"Is this ready to quote?"*—the agent plans and invokes Scopelight's own tools (`review`, `readiness`, `risks`, `explain`, `draft`, `apply reply`), displays each step, and verifies its final answer for invented quotes, dates, or amounts.
 - **Offline-first by default.** Runs completely without an API key; AI assist is optional and strictly verified.
@@ -153,21 +154,23 @@ Every **confirmed** fact links straight back to the client's exact quote. Everyt
 </details>
 
 <details open>
-<summary><b>Quote, Sign-Off & Scope Guard</b></summary>
+<summary><b>Quote, Add-Ons, Sign-Off & Scope Guard</b></summary>
 
-- **Estimate & quote builder.** Calculates hours and price ranges at your hourly rate; traces each line item to a client quote or explicit assumption, and checks budget and deadline feasibility.
+- **Estimate & quote builder.** Calculates hours and price ranges at your hourly rate (respecting call confirmations); traces each line item to a client quote or explicit assumption, and checks budget and deadline feasibility.
 - **One-tap client answer form (`/answer`).** Turns missing/unclear questions into a shareable URL-fragment link with date pickers and selectable chips; answers come back as a link that updates the brief without touching the server.
-- **Proposal & tamper-evident sign-off (`/proposal`).** Generates deliverables with "done when" checks, 30/40/30 milestones capped at the client's deadline, exclusions, and terms. When the client signs by typing their name, an HMAC over the proposal's SHA-256 detects any later edits.
-- **Scope guard.** Compares follow-up messages against the agreed brief to catch new features/pages, shifted deadlines or budgets, *"maybe → yes"* upgrades, and scope-creep phrases—each highlighted with estimated extra hours and a ready-to-send change-request draft.
+- **Proposal, interactive add-ons & sign-off (`/proposal`).** Generates deliverables with "done when" checks, 30/40/30 milestones capped at the client's deadline, exclusions, and terms. Unclear/hedged features and pages become **configurable optional add-ons** whose prices you can edit before sending; on `/proposal`, clients can tick add-ons to recalculate price, deliverables, exclusions, and milestones live before signing. An HMAC over the proposal's SHA-256 detects any tampering, and opening the signed `#s=` link back on the sender's device verifies both the seal and the client's chosen add-ons.
+- **Locked baseline Scope Guard.** Lock a sent proposal or paste the client's returned `#s=` link (**Verify & lock**) to anchor Scope Guard against the exact signed agreement and call overrides. Flags new features/pages, shifted deadlines or budgets, *"maybe → yes"* upgrades, and creep phrases—with estimated extra hours, change-request drafts, and branded **Scope Check PDF** printouts.
 
 </details>
 
 <details>
-<summary><b>Notebook Design, Browser Accounts & Speed</b></summary>
+<summary><b>Notebook Design, Project Workspace, Vault & Speed</b></summary>
 
-- **Hand-drawn notebook UI:** Dot-grid paper, ink outlines, highlighter labels, sticky notes, lined paper inputs, and a chalkboard dark mode.
-- **Original hand-drawn SVG animations:** Landing characters walk, blink, and nod in plain SVG and JS with zero 3D or chart libraries (`reduced-motion` respected).
-- **Browser-only accounts & exports:** Optional local accounts (PBKDF2-hashed in the browser) with a *My briefs* library, PDF/Word/Markdown export, compressed URL-fragment share links, review history, Web Speech voice input, and installable PWA with Android share-sheet integration.
+- **Hand-drawn notebook UI:** Dot-grid paper, ink outlines, highlighter labels, sticky notes, lined paper inputs, custom themed scrollbars, and a chalkboard dark mode.
+- **Original hand-drawn SVG animations & entry flow:** Animated logo intro (`intro.js`) routes into `/login` (with **`Continue as guest →`** back to `/` while skipping repeat intros when returning from `/app`). Landing crowd characters walk, blink, and nod in plain SVG and JS with zero 3D or chart libraries (`prefers-reduced-motion` respected).
+- **Unified `My projects` workspace:** Works for both guest mode and signed-in accounts (PBKDF2-hashed locally in the browser). Track projects across pipeline stages (**Intake**, **Questions sent**, **Estimated**, **Proposal sent**, **Signed**, **In progress**) with stage filters, readiness rings, quoted/signed price pills, note counts, and 1-click reopen.
+- **Encrypted cross-device vault (`.scopelight`):** Export and restore accounts, projects, call notes, rates, and locked baselines across browsers/devices using passphrase-protected **PBKDF2 + AES-256-GCM** encryption in Web Crypto—nothing leaves your device.
+- **Branded exports & capture:** Branded print/PDF layouts for **Project Briefs**, **Proposals**, and **Scope Checks**, plus Word `.doc`/Markdown export, compressed URL-fragment share links, review history, Web Speech voice input, and installable PWA with Android share-sheet integration.
 - **Fast:** GZip compression (~75% smaller payloads) and memoized rule reviews (repeat review `35 ms → 1.3 ms`).
 
 </details>
@@ -218,6 +221,7 @@ uvicorn app.main:app --reload
 ### 3. Open in your browser
 
 - **Landing page:** http://localhost:8000
+- **Login / Sign up (with Guest mode):** http://localhost:8000/login
 - **Workspace:** http://localhost:8000/app
 - **Guided demo:** http://localhost:8000/app?demo=1
 - **Accuracy dashboard:** http://localhost:8000/eval
@@ -322,16 +326,16 @@ Interactive Swagger UI is available at `/api/docs`. All `POST` endpoints are rat
 
 | Method | Path | Request Body | Returns |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/review` | `{"text", "use_llm"}` | Labels, highlights, brief, checklist, questions |
+| `POST` | `/api/review` | `{"text", "use_llm", "overrides"}` | Labels (including manual call notes), highlights, brief, checklist, questions |
 | `POST` | `/api/update` | `{"original", "reply", "questions"}` | Before/after review and brief diff |
 | `POST` | `/api/agent` | `{"text", "goal", "use_llm"}` | Tool call trace and verified answer |
 | `POST` | `/api/chat-import` | `{"filename", "data_b64"}` or `{"text"}`, optional `"client"` | Client-only review, message map, replaced statements |
 | `POST` | `/api/document` | `{"filename", "data_b64"}` (`PDF`, `DOCX`, `PNG/JPG/WebP`, `TXT`) | Review with page or section citations |
-| `POST` | `/api/estimate` | `{"text", "rate", "currency", "hours_per_week"}` | Hours & price range, budget/deadline checks, quote draft |
-| `POST` | `/api/proposal` | `{"text", "rate", "currency", "start", "price", "freelancer", "client"}` | Deliverables, milestones, terms, markdown |
+| `POST` | `/api/estimate` | `{"text", "rate", "currency", "hours_per_week", "use_llm", "overrides"}` | Hours & price range, budget/deadline checks, quote draft |
+| `POST` | `/api/proposal` | `{"text", "rate", "currency", "hours_per_week", "start", "price", "freelancer", "client", "use_llm", "overrides"}` | Deliverables, `optional_addons`, milestones, terms, markdown |
 | `POST` | `/api/proposal/seal` | `{"proposal", "signer"}` | Tamper-evident HMAC seal |
 | `POST` | `/api/proposal/verify` | `{"proposal", "signer", "signed_at", "seal"}` | Seal verification result |
-| `POST` | `/api/scope-check` | `{"agreed", "message"}` | Flagged scope changes with quotes, extra hours, change-request draft |
+| `POST` | `/api/scope-check` | `{"agreed", "message", "agreed_overrides"}` | Flagged scope changes with quotes, extra hours, change-request draft |
 | `GET` | `/api/sync/config` | — | Sync availability and inbound domain |
 | `POST` | `/api/sync/projects` | `{"id", "public_key", "key_hash"}` | Project-specific inbound email address |
 | `POST` | `/api/sync/projects/{pid}/fetch` | `{"sync_key"}` | Encrypted messages pending sync |
@@ -372,7 +376,7 @@ docker run -p 8000:8000 \
 python -m pytest -q
 ```
 
-On every push, [GitHub Actions CI](.github/workflows/ci.yml) runs the **114-test** `pytest` suite, enforces a strict golden-set evaluation gate (`scripts/eval.py --strict`), builds the Docker image, and runs a live container smoke test.
+On every push, [GitHub Actions CI](.github/workflows/ci.yml) runs the **118-test** `pytest` suite, enforces a strict golden-set evaluation gate (`scripts/eval.py --strict`), builds the Docker image, and runs a live container smoke test.
 
 <details>
 <summary><b>Project directory structure</b></summary>
@@ -382,11 +386,12 @@ app/
 ├── main.py             # FastAPI routes, rate limiting, security headers, static UI
 ├── engine/             # rules, verifier, LLM client, agent, chat, documents, estimate,
 │                       # scope guard, proposal & seal, conversation sync
-└── static/             # landing, workspace, eval dashboard, auth, answer form, proposal,
-                        # notebook theme (sketch.css), hand-drawn SVG characters (doodles.js)
+└── static/             # intro & auth gate, landing, workspace (projects drawer, vault, overrides,
+                        # estimates, proposals, scope guard), eval dashboard, answer form,
+                        # proposal viewer, notebook theme (sketch.css), SVG characters (doodles.js)
 evals/                  # dev (golden), synthetic, fresh, and Hinglish datasets + LABELING.md
 scripts/                # eval, synthetic generator, request importer, and blind labeling tools
-tests/                  # 114 pytest unit/API tests and demo fixtures
+tests/                  # 118 pytest unit/API tests and demo fixtures
 screenshots/            # UI screenshots featured in this README
 ```
 
@@ -396,9 +401,9 @@ screenshots/            # UI screenshots featured in this README
 
 ## 🛡️ Responsible design & disclosure
 
-- **Privacy:** The server persists no readable client data. Accounts, saved briefs, and history live in the browser; synced mail is stored only as ciphertext until fetched; AI assist runs only when explicitly enabled.
+- **Privacy:** The server persists no readable client data. Accounts, saved projects, call overrides, and encrypted `.scopelight` vault backups live in the browser; synced mail is stored only as ciphertext until fetched; AI assist runs only when explicitly enabled.
 - **Security:** Client requests are strictly treated as untrusted data; labels are recomputed in code; proposals are HMAC-sealed; endpoints are IP rate-limited; containers run as a non-root user.
-- **Accessibility:** Status text labels accompany every color; keyboard navigation, ARIA live regions, visible focus rings, and `prefers-reduced-motion` are supported.
+- **Accessibility:** Status text labels and explicit `Confirmed by you` markers accompany every color; keyboard navigation, ARIA live regions, visible focus rings, and `prefers-reduced-motion` are supported.
 - **Human oversight:** Every generated brief, question, estimate, proposal, and change request is an editable draft—Scopelight never contacts a client automatically.
 - **Limitations:** Rules cover English and Romanized Hinglish (no Devanagari yet); voice notes and screenshot OCR require an AI provider; email sync requires an inbound email service; unseen phrasing can still over-confirm occasional choices; no real-user production telemetry yet.
 
