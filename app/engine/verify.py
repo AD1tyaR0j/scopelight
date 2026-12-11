@@ -103,7 +103,7 @@ def grounding(text: str, items: list[Item]) -> dict[str, float | int]:
     """Re-check every Confirmed/Unclear item against the original text (should always be 100%)."""
     checked = ok = 0
     for it in items:
-        if it.status == Status.missing:
+        if it.status == Status.missing or it.source == "manual":
             continue
         checked += 1
         ev = it.evidence

@@ -36,7 +36,15 @@ class Item(BaseModel):
     value_span: Optional[Span] = None
     reason: str = ""
     excluded: bool = False
-    source: Literal["rules", "llm", "reply"] = "rules"
+    source: Literal["rules", "llm", "reply", "manual"] = "rules"
+
+
+class Override(BaseModel):
+    action: Literal["confirm", "exclude", "add"]
+    slot: str = Field(..., max_length=40)
+    match: str = Field("", max_length=500)
+    value: str = Field("", max_length=500)
+    note: str = Field("", max_length=200)
 
 
 class VagueTerm(BaseModel):
@@ -92,6 +100,7 @@ def _check_text(v: str) -> str:
 class ReviewRequest(BaseModel):
     text: str = Field(..., max_length=MAX_CHARS)
     use_llm: bool = False
+    overrides: list[Override] = Field(default_factory=list, max_length=50)
 
     @field_validator("text")
     @classmethod
@@ -194,6 +203,7 @@ class EstimateRequest(BaseModel):
     currency: CURRENCY_CODES = "INR"
     hours_per_week: float = Field(30, gt=0, le=100)
     use_llm: bool = False
+    overrides: list[Override] = Field(default_factory=list, max_length=50)
 
     @field_validator("text")
     @classmethod
@@ -230,6 +240,7 @@ class ScopeResponse(BaseModel):
 class ScopeRequest(BaseModel):
     agreed: str = Field(..., max_length=MAX_CHARS * 4)
     message: str = Field(..., max_length=MAX_CHARS)
+    agreed_overrides: list[Override] = Field(default_factory=list, max_length=50)
 
     @field_validator("agreed", "message")
     @classmethod
@@ -319,16 +330,28 @@ class Milestone(BaseModel):
     items: list[str]
 
 
+class Addon(BaseModel):
+    name: str
+    slot: Literal["features", "pages"] = "features"
+    quote: str = ""
+    done_when: str
+    low_h: float = 0
+    high_h: float = 0
+    price: float = 0
+
+
 class Proposal(BaseModel):
     title: str
     freelancer: str = ""
     client: str = ""
     currency: str
     price: float
+    rate: float = 800
     start: str
     end: str
     deliverables: list[Deliverable]
     out_of_scope: list[str]
+    optional_addons: list[Addon] = Field(default_factory=list)
     milestones: list[Milestone]
     terms: list[str]
     assumptions: list[str]
@@ -347,6 +370,7 @@ class ProposalRequest(BaseModel):
     freelancer: str = Field("", max_length=80)
     client: str = Field("", max_length=80)
     use_llm: bool = False
+    overrides: list[Override] = Field(default_factory=list, max_length=50)
 
     @field_validator("text")
     @classmethod

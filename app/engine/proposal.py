@@ -15,8 +15,8 @@ import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
 
-from .estimate import FEATURES, estimate, parse_date
-from .models import Deliverable, Milestone, Proposal, Review, Status
+from .estimate import FEATURES, OTHER_FEATURE, PER_PAGE, estimate, parse_date
+from .models import Addon, Deliverable, Milestone, Proposal, Review, Status
 
 DONE_WHEN = {
     "Payments and checkout": "a test payment goes through end to end and the order reaches the owner",
@@ -88,6 +88,34 @@ def build(review: Review, rate: float, currency: str = "INR", hours_per_week: fl
                       if it.slot in ("features", "pages") and it.status != Status.confirmed and not it.excluded})
     out_of_scope += [f"{v} (not included until the client confirms it)" for v in pending]
 
+    optional_addons: list[Addon] = []
+    seen_addons = {d.name.lower() for d in deliverables}
+    for it in review.items:
+        if it.excluded or it.status == Status.confirmed:
+            continue
+        quote = it.evidence.quote if it.evidence else it.value
+        if it.slot == "features":
+            g = _group(it.value)
+            lo, hi = next(((l, h) for rx, lbl, l, h in FEATURES if lbl == g), OTHER_FEATURE)
+            if g.lower() not in seen_addons:
+                seen_addons.add(g.lower())
+                est_price = round((((lo + hi) / 2) * rate) / 50) * 50 or round(((lo + hi) / 2) * rate)
+                optional_addons.append(Addon(
+                    name=g, slot="features", quote=quote,
+                    done_when=DONE_WHEN.get(g, "it works as described in the client's words"),
+                    low_h=lo, high_h=hi, price=est_price))
+        elif it.slot == "pages":
+            p_names = _page_names(it.value) or [it.value.strip().capitalize()]
+            for pn in p_names:
+                lbl = f"{pn} page" if not pn.lower().endswith("page") else pn
+                if lbl.lower() not in seen_addons:
+                    seen_addons.add(lbl.lower())
+                    lo, hi = PER_PAGE
+                    est_price = round((((lo + hi) / 2) * rate) / 50) * 50 or round(((lo + hi) / 2) * rate)
+                    optional_addons.append(Addon(
+                        name=lbl, slot="pages", quote=quote, done_when=PAGE_DONE,
+                        low_h=lo, high_h=hi, price=est_price))
+
     # Timeline: the estimate's high end, ending no later than a confirmed deadline.
     weeks = max(1, math.ceil(est.timeline["weeks_high"]))
     end = start + timedelta(weeks=weeks)
@@ -127,10 +155,10 @@ def build(review: Review, rate: float, currency: str = "INR", hours_per_week: fl
     ]
     p = Proposal(
         title=f"Proposal: {pt.value if pt else 'project'}" + (f" for {client}" if client else ""),
-        freelancer=freelancer[:80], client=client[:80], currency=currency, price=total,
+        freelancer=freelancer[:80], client=client[:80], currency=currency, price=total, rate=rate,
         start=start.isoformat(), end=end.isoformat(), deliverables=deliverables, out_of_scope=out_of_scope,
-        milestones=milestones, terms=terms, assumptions=est.assumptions, warnings=warnings,
-        created=today.isoformat(), markdown="")
+        optional_addons=optional_addons, milestones=milestones, terms=terms, assumptions=est.assumptions,
+        warnings=warnings, created=today.isoformat(), markdown="")
     p.markdown = to_markdown(p, sym)
     return p
 

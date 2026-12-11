@@ -76,12 +76,12 @@ body { background-color: var(--paper);
 .item.confirmed { border-left: 8px solid var(--ok-line) !important; } .item.unclear { border-left: 8px solid var(--warn-line) !important; }
 .item.excluded { border-left: 8px solid #868e96 !important; }
 
-:is(button, .btn):not(.ch *):not(.icon-btn):not([role="tab"]):not(.chip):not(.field):not(.item):not(.sync-row):not(.imp-btn):not(.sl-intro-btn) {
+:is(button, .btn):not(.ch *):not(.icon-btn):not([role="tab"]):not(.chip):not(.field):not(.item):not(.sync-row):not(.imp-btn):not(.sl-intro-btn):not(.ov-btn):not(.miss-add) {
   border: 2px solid var(--ink); border-radius: var(--rough-2); box-shadow: var(--shadow-ink-sm); font-weight: 700;
   transition: transform .12s, box-shadow .12s, background .15s; }
-:is(button, .btn):not(.ch *):not(.icon-btn):not([role="tab"]):not(.chip):not(.field):not(.item):not(.sync-row):not(.imp-btn):not(.sl-intro-btn):hover:not(:disabled) {
+:is(button, .btn):not(.ch *):not(.icon-btn):not([role="tab"]):not(.chip):not(.field):not(.item):not(.sync-row):not(.imp-btn):not(.sl-intro-btn):not(.ov-btn):not(.miss-add):hover:not(:disabled) {
   transform: translate(-1px, -1px); box-shadow: 3px 4px 0 var(--ink); }
-:is(button, .btn):not(.ch *):not(.icon-btn):not([role="tab"]):not(.chip):not(.field):not(.item):not(.sync-row):not(.imp-btn):not(.sl-intro-btn):active:not(:disabled) {
+:is(button, .btn):not(.ch *):not(.icon-btn):not([role="tab"]):not(.chip):not(.field):not(.item):not(.sync-row):not(.imp-btn):not(.sl-intro-btn):not(.ov-btn):not(.miss-add):active:not(:disabled) {
   transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
 :is(.btn-primary, button.primary):not(.ch *) { background: var(--accent); color: var(--accent-text); border-color: var(--ink) !important; }
 :is(.btn-primary, button.primary):not(.ch *)::after { display: none; }
@@ -251,6 +251,9 @@ mark.hl.confirmed { --hl: var(--hl-g); } mark.hl.unclear { --hl: var(--hl-y); } 
 .questions li [contenteditable] { font-family: var(--hand); font-size: 1.08rem; }
 #brief, #est-quote, #sg-text { background-image: repeating-linear-gradient(transparent 0 23px, var(--rule) 23px 24px) !important; background-attachment: local; line-height: 24px; }
 .est-range, .pp-price { color: var(--ink); }
+.call-bar, .sg-base, .addon-cfg, .addon-pick { border: 2px solid var(--ink) !important; border-radius: var(--rough-2) !important; }
+.ov-btn { border: 1.5px solid var(--ink); border-radius: var(--rough-3); }
+.miss-add { border: 1.6px dashed var(--ink); }
 .nb-tape { display: none; }
 @media (max-width: 600px) { .empty-art .person { width: 120px; } .empty-hint { display: none; } }
 

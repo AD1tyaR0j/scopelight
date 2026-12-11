@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from . import compose, llm, rules
 from .lexicon import SLOT_BY_KEY
-from .models import Item, Question, Review, SlotChange, Status, UpdateResponse
+from .models import Item, Override, Question, Review, SlotChange, Status, UpdateResponse
 from .rules import assess, is_question
 from .text import Clause
 from .verify import grounding, merge, verify_llm_items
@@ -60,11 +60,73 @@ def _finish(text: str, items: list[Item], vague, warnings: list[str], mode: str)
     )
 
 
-def review(text: str, use_llm: bool = False, client: llm.Completer | None = None) -> Review:
+def apply_overrides(r: Review, overrides: list[Override] | None) -> Review:
+    """Apply explicit freelancer call notes / status overrides on top of a grounded review."""
+    if not overrides:
+        return r
+    items = [it.model_copy(deep=True) for it in r.items]
+    applied = 0
+    for ov in overrides:
+        if ov.slot not in SLOT_BY_KEY:
+            continue
+        match_l = ov.match.strip().lower()
+        note = ov.note.strip()
+        if ov.action == "add":
+            val = ov.value.strip()
+            if not val:
+                continue
+            # Replace prior unconfirmed entries on single-valued slots cleanly
+            if ov.slot in SINGLE_VALUED:
+                items = [it for it in items if not (it.slot == ov.slot and it.status != Status.confirmed)]
+            items.append(Item(
+                slot=ov.slot,
+                slot_label=SLOT_BY_KEY[ov.slot].label,
+                value=val,
+                status=Status.confirmed,
+                reason=note or "Added by you (call note)",
+                excluded=False,
+                source="manual",
+            ))
+            applied += 1
+            continue
+        target = next((it for it in items if it.slot == ov.slot and (not match_l or it.value.lower() == match_l)), None)
+        if target is None and match_l:
+            target = next((
+                it for it in items
+                if it.slot == ov.slot and (
+                    match_l in it.value.lower()
+                    or it.value.lower() in match_l
+                    or (it.evidence and match_l in it.evidence.quote.lower())
+                )
+            ), None)
+        if target is not None:
+            if ov.action == "confirm":
+                if ov.value.strip():
+                    target.value = ov.value.strip()
+                target.status = Status.confirmed
+                target.excluded = False
+                target.source = "manual"
+                target.reason = note or "Confirmed on call / by you"
+            elif ov.action == "exclude":
+                target.status = Status.confirmed
+                target.excluded = True
+                target.source = "manual"
+                target.reason = note or "Marked out of scope by you"
+            applied += 1
+    if not applied:
+        return r
+    warnings = list(r.warnings) + [f"{applied} manual call-note override{'s' if applied != 1 else ''} applied (marked Confirmed by you)."]
+    return _finish(r.original, items, r.vague_terms, warnings, r.mode)
+
+
+def review(text: str, use_llm: bool = False, client: llm.Completer | None = None,
+           overrides: list[Override] | None = None) -> Review:
     if not use_llm:
-        return _rules_review(text).model_copy(deep=True)  # callers may mutate; hand out a copy
-    items, vague, warnings, mode = _extract(text, use_llm, client)
-    return _finish(text, items, vague, warnings, mode)
+        base = _rules_review(text).model_copy(deep=True)  # callers may mutate; hand out a copy
+    else:
+        items, vague, warnings, mode = _extract(text, use_llm, client)
+        base = _finish(text, items, vague, warnings, mode)
+    return apply_overrides(base, overrides)
 
 
 @lru_cache(maxsize=256)

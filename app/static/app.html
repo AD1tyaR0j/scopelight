@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/styles.css?v=6">
+  <link rel="stylesheet" href="/static/styles.css?v=7">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/static/sketch.css?v=6">
+  <link rel="stylesheet" href="/static/sketch.css?v=7">
   <script src="/static/theme.js?v=2"></script>
-  <script src="/static/account.js?v=2"></script>
+  <script src="/static/account.js?v=3"></script>
   <script>
     (function () {
       try {
@@ -109,6 +109,7 @@
           <button type="button" class="chip" data-sample="clear">Mostly clear</button>
           <button type="button" class="chip" data-sample="adversarial">Adversarial</button>
           <button type="button" class="chip chip-demo" id="demo-btn">▶ Guided demo</button>
+          <button type="button" class="chip" id="open-projects">📁 Projects <span id="proj-count" class="muted"></span></button>
         </div>
       </div>
       <div class="import-row" role="group" aria-label="Import">
@@ -237,7 +238,7 @@
                 <button type="button" data-download="brief">.md</button>
                 <button type="button" id="export-pdf">PDF</button>
                 <button type="button" id="export-doc">Word</button>
-                <button type="button" id="save-brief">☆ Save</button>
+                <button type="button" id="save-brief">💾 Save project</button>
                 <button type="button" class="primary" data-copy="brief">Copy brief</button>
               </div></div>
             <label for="brief" class="sr-only">Brief (markdown)</label>
@@ -294,11 +295,23 @@
             <div id="pr-out" aria-live="polite"></div>
           </div>
           <div role="tabpanel" id="p-scope" aria-labelledby="tab-scope" hidden>
-            <p class="muted small">Work has started and the client sends “one more thing”? Paste their new message. Scope guard compares it with the agreed brief, flags every new or changed request with the client's own words, and drafts a change request.</p>
+            <p class="muted small">Work has started and the client sends “one more thing”? Paste their new message. Scope guard compares it with the agreed brief (or your locked signed proposal), flags every change with the client's own words, and drafts a change request.</p>
+            <div id="sg-baseline" class="sg-base"></div>
+            <div id="sg-signed-box" class="sg-signed-box" hidden>
+              <label for="sg-signed-input" class="small"><b>Paste signed proposal link (<code>#s=...</code>)</b></label>
+              <div class="link-row">
+                <input id="sg-signed-input" type="url" placeholder="https://.../proposal#s=..." autocomplete="off">
+                <button type="button" class="primary" id="sg-signed-apply">Verify &amp; lock</button>
+                <button type="button" class="chip" id="sg-signed-cancel">Cancel</button>
+              </div>
+            </div>
             <label for="scope-msg" class="sr-only">New message from the client</label>
             <textarea id="scope-msg" rows="5" placeholder="e.g. Hey, one more thing! Can you also add online payments and a careers page? And can we launch two weeks earlier?"></textarea>
             <div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap">
-              <button type="button" class="chip" id="scope-sample">Try an example</button>
+              <div class="row" style="gap:6px; flex-wrap:wrap">
+                <button type="button" class="chip" id="scope-sample">Try an example</button>
+                <button type="button" class="chip" id="sg-import-signed">Paste signed #s= link</button>
+              </div>
               <button type="button" id="scope-go" class="primary">Check scope</button>
             </div>
             <div id="scope-out" aria-live="polite"></div>
@@ -332,10 +345,10 @@
     <button type="button" class="chip" id="demo-exit">Exit demo</button>
   </div>
   <footer class="app-foot muted small">Scopelight makes drafts only. Review everything before sending it to a client.<br>Made by Team Quintet with the help of AI (Claude by Anthropic).</footer>
-  <script src="/static/app.js?v=4"></script>
-  <script src="/static/app-extras.js?v=2"></script>
-  <script src="/static/app-pro.js?v=2"></script>
-  <script src="/static/app-intake.js?v=2"></script>
+  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app-extras.js?v=3"></script>
+  <script src="/static/app-pro.js?v=3"></script>
+  <script src="/static/app-intake.js?v=3"></script>
   <script src="/static/app-sync.js?v=2"></script>
   <script src="/static/doodles.js"></script>
 </body>

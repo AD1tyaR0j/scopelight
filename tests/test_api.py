@@ -115,3 +115,20 @@ def test_proposal_accepts_use_llm_flag():
         "use_llm": False,
     })
     assert r.status_code == 200 and r.json()["price"] > 0
+
+
+def test_manual_overrides_and_grounding():
+    text = "Hey! Need a website, maybe with online booking."
+    overrides = [
+        {"action": "confirm", "slot": "features", "match": "online booking"},
+        {"action": "add", "slot": "budget", "value": "Rs. 45,000", "note": "Confirmed on call"},
+    ]
+    r = client.post("/api/review", json={"text": text, "overrides": overrides}).json()
+    assert r["grounding"]["rate"] == 1.0
+    assert r["counts"]["confirmed"] >= 3
+    assert "45,000" in r["brief_markdown"] and "confirmed by you" in r["brief_markdown"]
+    est = client.post("/api/estimate", json={"text": text, "rate": 800, "overrides": overrides}).json()
+    assert est["budget"] and est["budget"]["amount"] == 45000
+    prop = client.post("/api/proposal", json={"text": text, "rate": 800, "overrides": overrides}).json()
+    assert any("Booking" in d["name"] for d in prop["deliverables"])
+    assert not any("Booking" in a["name"] for a in prop["optional_addons"])

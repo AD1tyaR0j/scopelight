@@ -10,7 +10,7 @@ from datetime import date
 
 from . import pipeline
 from .estimate import FEATURES, OTHER_FEATURE, PER_PAGE, _page_count, money, parse_date
-from .models import Item, Review, ScopeChange, ScopeResponse, Status
+from .models import Item, Override, Review, ScopeChange, ScopeResponse, Status
 from .text import segment
 
 # Phrases that usually introduce extra work, even when the feature itself is unknown to the lexicon.
@@ -50,9 +50,11 @@ def _confirmed(r: Review, slot: str) -> Item | None:
     return next((i for i in r.items if i.slot == slot and i.status == Status.confirmed and not i.excluded), None)
 
 
-def check(agreed_text: str, message: str, today: date | None = None) -> ScopeResponse:
+def check(agreed_text: str, message: str, today: date | None = None,
+          agreed_overrides: list[Override] | None = None) -> ScopeResponse:
     today = today or date.today()
-    agreed, new = pipeline.review(agreed_text), pipeline.review(message)
+    agreed = pipeline.review(agreed_text, overrides=agreed_overrides)
+    new = pipeline.review(message)
     changes: list[ScopeChange] = []
 
     # features

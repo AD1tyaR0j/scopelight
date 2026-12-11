@@ -31,12 +31,41 @@ async function post(path, body) {
   return j;
 }
 
+function applyAddons(base, picked) {
+  if (!picked || !picked.length) return JSON.parse(JSON.stringify(base));
+  const p = JSON.parse(JSON.stringify(base));
+  const addTotal = picked.reduce((s, a) => s + (Number(a.price) || 0), 0);
+  p.price = Math.round((Number(base.price) || 0) + addTotal);
+  const existing = new Set((p.deliverables || []).map((d) => d.name.toLowerCase()));
+  picked.forEach((a) => {
+    if (!existing.has(a.name.toLowerCase())) {
+      p.deliverables.push({ name: a.name, done_when: a.done_when, quote: a.quote || "Selected as an optional add-on" });
+    }
+  });
+  const pickedNames = new Set(picked.map((a) => a.name.toLowerCase().replace(/ page$/, "")));
+  p.out_of_scope = (p.out_of_scope || []).filter((line) => {
+    const lo = line.toLowerCase();
+    return !(lo.includes("not included until the client confirms it") && [...pickedNames].some((n) => lo.includes(n)));
+  });
+  if (Array.isArray(p.milestones) && p.milestones.length) {
+    let rem = p.price;
+    p.milestones = p.milestones.map((m, idx) => {
+      const amt = idx === p.milestones.length - 1 ? rem : Math.round(p.price * (m.percent / 100));
+      rem -= amt;
+      return { ...m, amount: amt };
+    });
+  }
+  p.selected_addons = picked.map((a) => ({ name: a.name, price: Number(a.price) || 0 }));
+  return p;
+}
+
 function body(p) {
   const m = (v) => money(v, p.currency);
   return `<div class="pp">
     <div class="pp-head"><h1 style="font-size:1.5rem">${esc(p.title)}</h1>
       <p class="pp-price">${m(p.price)}</p>
       <p class="small muted">${esc(p.start)} → ${esc(p.end)}${p.freelancer ? ` · from ${esc(p.freelancer)}` : ""}${p.client ? ` · to ${esc(p.client)}` : ""} · prepared ${esc(p.created)}</p></div>
+    ${p.selected_addons?.length ? `<p class="small" style="color:var(--ok-fg);background:var(--ok-bg);padding:6px 10px;border-radius:8px">Includes ${p.selected_addons.length} chosen optional add-on(s): ${p.selected_addons.map((a) => `${esc(a.name)} (+${m(a.price)})`).join(", ")}</p>` : ""}
     <h4>What you get</h4>
     <ul class="pp-deliv">${p.deliverables.map((d) => `<li><b>${esc(d.name)}</b><span class="small">Done when ${esc(d.done_when)}.</span>${d.quote ? `<q class="small">You said: ${esc(d.quote)}</q>` : ""}</li>`).join("") || "<li>To be confirmed</li>"}</ul>
     <h4>Milestones and payments</h4>
@@ -60,18 +89,35 @@ function sealBox(sig, check) {
 }
 
 async function signFlow(data) {
-  const p = data.p;
-  $("#view").innerHTML = `${body(p)}
+  const base = data.p;
+  const addons = Array.isArray(data.addons) ? data.addons : [];
+  const chosen = new Set();
+  const getActive = () => applyAddons(base, addons.filter((_, idx) => chosen.has(idx)));
+  const addonBox = addons.length ? `<div class="addon-pick no-print" id="addon-box">
+    <h3>Optional add-ons <span class="small muted" style="font-weight:400">(tick any you would like included now)</span></h3>
+    ${addons.map((a, idx) => `<label class="addon-opt">
+      <input type="checkbox" data-addon-idx="${idx}">
+      <span class="addon-opt-main"><b>${esc(a.name)}</b><span class="small muted">Done when ${esc(a.done_when)}.</span></span>
+      <span class="addon-opt-price">+ ${money(a.price, base.currency)}</span>
+    </label>`).join("")}
+  </div>` : "";
+  $("#view").innerHTML = `<div id="pp-live">${body(getActive())}</div>${addonBox}
     <form id="sign" class="sign no-print" novalidate>
       <h2 style="font-size:1.1rem">Accept this proposal</h2>
       <label class="small" for="signer"><b>Type your full name as your signature</b></label>
-      <input id="signer" type="text" maxlength="80" autocomplete="name" required value="${esc(p.client || "")}">
+      <input id="signer" type="text" maxlength="80" autocomplete="name" required value="${esc(base.client || "")}">
       <label class="agree"><input type="checkbox" id="agree"> I agree to the deliverables, milestones, payments and terms above.</label>
       <p id="err" class="af-err" role="alert" hidden></p>
       <div class="row" style="gap:8px; flex-wrap:wrap"><button type="submit" class="primary btn-lg">Accept and sign</button>
         <button type="button" id="print" class="btn-lg">Print / PDF</button></div>
       <p class="small muted">Not happy with something? Don't sign: reply to the sender with your changes.</p>
     </form>`;
+  $("#addon-box")?.addEventListener("change", (e) => {
+    const idx = Number(e.target.dataset.addonIdx);
+    if (Number.isNaN(idx)) return;
+    if (e.target.checked) chosen.add(idx); else chosen.delete(idx);
+    $("#pp-live").innerHTML = body(getActive());
+  });
   $("#print").addEventListener("click", () => window.print());
   $("#sign").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -79,6 +125,7 @@ async function signFlow(data) {
     const err = (m) => { $("#err").hidden = false; $("#err").textContent = m; };
     if (signer.length < 2) return err("Type your full name to sign.");
     if (!$("#agree").checked) return err("Tick the box to confirm you agree.");
+    const p = getActive();
     try {
       const sig = await post("/api/proposal/seal", { proposal: p, signer });
       const back = `${location.origin}/proposal#s=${await pack({ id: data.id, p, sig })}`;
@@ -101,18 +148,33 @@ async function signedView(data) {
   let check;
   try { check = await post("/api/proposal/verify", { proposal: data.p, ...data.sig }); }
   catch (e) { check = { valid: false, reason: `Could not check the seal (${e.message}).` }; }
-  // On the sender's device, also compare with the version that was sent.
+  // On the sender's device, also compare with the version that was sent (including authorized client add-on picks).
   try {
     const sent = (JSON.parse(localStorage.getItem("scopelight-proposals")) || {})[data.id];
-    if (sent) check.local = sent.canon === canon(data.p) ? "Matches the version you sent." : "Differs from the version you sent!";
-    if (sent && sent.canon !== canon(data.p)) check.valid = false;
+    if (sent) {
+      let ok = sent.canon === canon(data.p);
+      let addonNote = "";
+      if (!ok && sent.base && Array.isArray(data.p.selected_addons) && Array.isArray(sent.addons)) {
+        const picked = data.p.selected_addons.map((sel) =>
+          sent.addons.find((a) => a.name === sel.name && Number(a.price) === Number(sel.price))
+        ).filter(Boolean);
+        if (picked.length === data.p.selected_addons.length) {
+          const expected = applyAddons(sent.base, picked);
+          ok = canon(expected) === canon(data.p);
+          if (ok) addonNote = ` (client selected ${picked.length} optional add-on${picked.length > 1 ? "s" : ""})`;
+        }
+      }
+      check.local = ok ? `Matches the version you sent${addonNote}.` : "Differs from the version you sent!";
+      if (!ok) check.valid = false;
+    }
   } catch {}
   $("#view").innerHTML = `${sealBox(data.sig, check)}${body(data.p)}
     <div class="row no-print" style="gap:8px"><button type="button" class="primary" id="pr">Save as PDF</button></div>`;
   $("#pr").addEventListener("click", () => window.print());
 }
 
-(async () => {
+async function loadRoute() {
+  $("#view").hidden = true; $("#bad").hidden = true;
   const m = location.hash.match(/^#([psv])=([\w-]+)$/);
   try {
     if (!m) throw new Error("no data");
@@ -124,4 +186,6 @@ async function signedView(data) {
     else if (m[1] === "s") await signedView(data);
     else { $("#view").innerHTML = body(data.p) + `<div class="row no-print"><button type="button" class="primary" onclick="window.print()">Print / PDF</button></div>`; }
   } catch { $("#bad").hidden = false; }
-})();
+}
+loadRoute();
+window.addEventListener("hashchange", loadRoute);

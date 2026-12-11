@@ -47,3 +47,15 @@ def test_message_within_scope():
 def test_change_request_message_lists_every_flag():
     r, _ = kinds("Can you also add online payments and a careers page?")
     assert r.message.count("\n1. ") == 1 and "2. " in r.message and "updated quote" in r.message
+
+
+def test_scope_check_respects_agreed_overrides():
+    from app.engine.models import Override
+    r = scope.check(
+        "Need a website, maybe with online booking.",
+        "Confirmed on online booking. Please also add online payments.",
+        T,
+        agreed_overrides=[Override(action="confirm", slot="features", match="online booking")],
+    )
+    k = {(c.kind, c.label) for c in r.changes}
+    assert ("in_scope", "Booking and calendar") in k and ("new", "Payments and checkout") in k
