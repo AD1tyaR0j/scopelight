@@ -1,4 +1,4 @@
-// Motion helpers: scroll reveal and pointer-driven 3D tilt. Both are off with reduced motion.
+// Motion helpers: nav scroll progress and pointer-driven 3D tilt (off with reduced motion).
 (function () {
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -18,35 +18,6 @@
     };
     addEventListener("scroll", onScroll, { passive: true });
     updateProgress();
-  }
-
-  // ---- hero spotlight that follows the pointer (the "light" in Scopelight)
-  var hero = document.querySelector(".hero");
-  if (hero && !reduce && matchMedia("(hover: hover)").matches) {
-    hero.addEventListener("pointermove", function (e) {
-      var r = hero.getBoundingClientRect();
-      hero.style.setProperty("--mx", (e.clientX - r.left) + "px");
-      hero.style.setProperty("--my", (e.clientY - r.top) + "px");
-      hero.classList.add("lit");
-    });
-    hero.addEventListener("pointerleave", function () { hero.classList.remove("lit"); });
-  }
-
-  // ---- scroll reveal: elements fade/rise in as they enter the viewport
-  var targets = document.querySelectorAll(
-    ".section .eyebrow, .section h2, .section .lede, .section .card, .callout, .fields, .cta-band");
-  if (!reduce && "IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
-    targets.forEach(function (el) {
-      var sibs = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
-      el.style.setProperty("--d", Math.min(sibs, 6) * 70 + "ms");
-      el.classList.add("reveal");
-      io.observe(el);
-    });
   }
 
   // ---- 3D tilt with a soft glare that follows the pointer

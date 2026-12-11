@@ -156,7 +156,7 @@ def document_intake(req: DocumentRequest) -> DocumentResponse:
 @app.post("/api/proposal", response_model=Proposal)
 def make_proposal(req: ProposalRequest) -> Proposal:
     from datetime import date
-    r = pipeline.review(req.text)
+    r = pipeline.review(req.text, use_llm=req.use_llm)
     start = date.fromisoformat(req.start) if req.start else None
     return proposal.build(r, req.rate, req.currency, req.hours_per_week, start=start, price=req.price,
                           freelancer=req.freelancer, client=req.client)

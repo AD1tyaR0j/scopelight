@@ -346,6 +346,7 @@ class ProposalRequest(BaseModel):
     price: Optional[float] = Field(None, gt=0, le=1_000_000_000)
     freelancer: str = Field("", max_length=80)
     client: str = Field("", max_length=80)
+    use_llm: bool = False
 
     @field_validator("text")
     @classmethod

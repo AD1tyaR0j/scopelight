@@ -122,10 +122,17 @@ mark { background: none; color: inherit; }
   background: linear-gradient(140deg, var(--accent-2), var(--accent)); color: #fff; }
 .logo svg { width: 18px; height: 18px; }
 .nav-links { display: flex; gap: 4px; margin-left: auto; align-items: center; }
-.nav-links a { color: var(--text-2); text-decoration: none; padding: 6px 10px; border-radius: 8px; font-size: .92rem; }
+.nav-links a { color: var(--text-2); text-decoration: none; padding: 6px 10px; border-radius: 8px; font-size: .92rem; white-space: nowrap; }
 .nav-links a:hover { background: var(--bg-2); }
 .nav-links a.btn-primary, .nav-links a.btn-primary:hover { color: var(--accent-text); background: var(--accent-2); }
-@media (max-width: 760px) { .nav-links .hide-sm { display: none; } }
+@media (max-width: 760px) {
+  .nav-links .hide-sm { display: none; }
+  .brand { font-size: .95rem; gap: 7px; }
+  .nav-in { gap: 8px; padding: 10px 14px; }
+  .nav-links a { padding: 5px 7px; font-size: .82rem; }
+  .nav-links .btn-primary { padding: 7px 10px !important; }
+  #health { display: none; }
+}
 .icon-btn { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border-radius: 8px; }
 .icon-btn svg { width: 17px; height: 17px; }
 
@@ -133,7 +140,8 @@ mark { background: none; color: inherit; }
 button, .btn { font: inherit; cursor: pointer; border-radius: var(--radius-sm); border: 1px solid var(--border-2);
   background: var(--surface); color: var(--text); padding: 9px 16px; text-decoration: none;
   display: inline-flex; align-items: center; gap: 8px; justify-content: center; line-height: 1.2;
-  transition: background .15s, border-color .15s, transform .05s; }
+  touch-action: manipulation; transition: background .15s, border-color .15s, transform .05s; }
+a, [role="tab"] { touch-action: manipulation; }
 button:hover, .btn:hover { border-color: var(--muted); }
 button:active, .btn:active { transform: translateY(1px); }
 .btn-primary, button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
@@ -669,6 +677,8 @@ body.demo-on .app-foot { padding-bottom: 110px; }
 .check input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); }
 .auth-error { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--miss-bg); color: var(--miss-fg); font-size: .9rem; }
 .auth-submit { width: 100%; margin-top: 4px; }
+.auth-guest-btn { width: 100%; padding: 10px 16px; background: var(--surface-2); color: var(--text-2); font-size: .95rem; font-weight: 600; }
+.auth-guest-btn:hover { color: var(--accent); border-color: var(--accent); }
 .auth-foot { text-align: center; margin-top: 18px; }
 .auth-note { margin-top: 18px; text-align: center; max-width: 420px; }
 
@@ -928,10 +938,13 @@ mark.sg.info, mark.sg.muted { background: var(--accent-soft); color: var(--accen
 .ch .tg.confirmed { background: var(--ok-bg); color: var(--ok-fg); }
 .ch .tg.excluded { background: var(--ex-bg); color: var(--ex-fg); }
 @media (max-width: 720px) {
-  .ch { height: clamp(760px, calc(100svh - 56px), 880px); }
-  .ch-copy { padding-top: 28px; } .ch-lead { font-size: 1rem; } .ch-note { gap: 10px; font-size: .8rem; }
-  .ch-crowd { height: 270px; } .ch-tip .tbox { font-size: .76rem; height: 34px; } .ch-cbox { font-size: .76rem; }
-  .ch-beacon { width: 54px; height: 54px; margin-top: 22px; } .ch-compose { top: 66px; }
+  .ch { height: clamp(820px, calc(100svh - 56px), 940px); }
+  .ch-copy { padding-top: 24px; } .ch-lead { font-size: 1rem; } .ch-note { margin-top: 12px; gap: 10px; font-size: .8rem; }
+  .ch-crowd { height: 240px; } .ch-tip .cen { max-width: calc(100vw - 24px); }
+  .ch-tip .tbox { font-size: .72rem; height: auto; min-height: 32px; line-height: 1.25; padding: 5px 10px 5px 6px; white-space: normal; max-width: calc(100vw - 24px); }
+  .ch-tip .tbox .tg { flex: none; }
+  .ch-cbox { font-size: .72rem; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; }
+  .ch-beacon { width: 54px; height: 54px; margin-top: 20px; } .ch-compose { top: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { .ch *, .ch-tip * { animation: none !important; transition: none !important; } }
 

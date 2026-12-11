@@ -1,9 +1,26 @@
-// Intro splash: plays the animated Scopelight logo on load, then transitions smoothly into the page.
-// Clicking the logo (or pressing Escape) enters immediately. Skipped when prefers-reduced-motion is set.
+// Intro splash: plays the animated Scopelight logo on load, then transitions to login/guest gate (if needed) or into the page.
+// Clicking the logo (or pressing Escape) proceeds immediately. Skipped when returning from within the app or with reduced motion.
 (function () {
   var root = document.documentElement;
   var intro = document.getElementById("sl-intro");
   var isLanding = Boolean(document.querySelector(".ch"));
+  var A = window.ScopelightAccount;
+
+  function hasAccess() {
+    if (A && A.hasAccess) return A.hasAccess();
+    try {
+      return Boolean(localStorage.getItem("scopelight-session") || sessionStorage.getItem("sl_guest") === "1");
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function needsAuth() {
+    if (hasAccess()) return false;
+    // Direct share, answer, sample or demo links into /app bypass the intro gate cleanly.
+    if (!isLanding && (location.search || location.hash)) return false;
+    return isLanding || location.pathname === "/app";
+  }
 
   function markNav(selector, key) {
     document.addEventListener("click", function (e) {
@@ -19,6 +36,10 @@
   else markNav('a[href="/"], a[href^="/#"]', "sl_to_home");
 
   if (!intro || root.classList.contains("sl-no-intro")) {
+    if (needsAuth()) {
+      location.replace("/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash));
+      return;
+    }
     root.classList.remove("sl-intro-lock");
     if (intro) intro.remove();
     return;
@@ -31,6 +52,14 @@
     if (done) return;
     done = true;
     clearTimeout(timer);
+    if (needsAuth()) {
+      // Fade only the inner content while the paper/chalkboard layer stays opaque until /login paints.
+      intro.classList.add("to-auth");
+      intro.setAttribute("aria-hidden", "true");
+      var next = encodeURIComponent(location.pathname + location.search + location.hash);
+      setTimeout(function () { location.replace("/login?next=" + next); }, 220);
+      return;
+    }
     if (isLanding && !location.hash) {
       window.scrollTo(0, 0);
     }

@@ -105,3 +105,13 @@ def test_answer_page_and_gzip_and_caching():
     assert r.headers.get("content-encoding") == "gzip"
     assert "max-age=86400" in client.get("/static/icon-512.png").headers["cache-control"]
     assert client.get("/api/health").headers["cache-control"] == "no-store"
+
+
+def test_proposal_accepts_use_llm_flag():
+    r = client.post("/api/proposal", json={
+        "text": "Need a 5 page bakery website with contact form. Launch 15 March 2027.",
+        "rate": 800,
+        "currency": "INR",
+        "use_llm": False,
+    })
+    assert r.status_code == 200 and r.json()["price"] > 0

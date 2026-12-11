@@ -178,9 +178,14 @@ renderHist();
     };
     rec.onerror = (e) => toast(e.error === "not-allowed" ? "Microphone permission was denied" : "Voice input stopped");
     rec.onend = () => { rec = null; mic.classList.remove("listening"); mic.setAttribute("aria-pressed", "false"); };
-    rec.start();
-    mic.classList.add("listening"); mic.setAttribute("aria-pressed", "true");
-    toast("Listening… click the mic again to stop");
+    try {
+      rec.start();
+      mic.classList.add("listening"); mic.setAttribute("aria-pressed", "true");
+      toast("Listening… click the mic again to stop");
+    } catch {
+      rec = null;
+      toast("Voice input couldn't start here");
+    }
   });
 })();
 
@@ -190,9 +195,10 @@ renderHist();
 const demo = { active: false, cancelled: false };
 const DEMO_STEPS = 7;
 function dwait(ms) {
+  const target = reduceMotion() ? Math.min(ms, 450) : ms;
   return new Promise((res, rej) => {
     const t0 = Date.now();
-    const tick = () => { if (demo.cancelled) return rej(new Error("cancelled")); if (Date.now() - t0 >= ms) return res(); setTimeout(tick, 80); };
+    const tick = () => { if (demo.cancelled) return rej(new Error("cancelled")); if (Date.now() - t0 >= target) return res(); setTimeout(tick, 80); };
     tick();
   });
 }
@@ -309,7 +315,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && demo.act
   function renderNav() {
     const s = A.current();
     if (!s) {
-      slot.innerHTML = `<a href="/login?next=${here}" class="hide-sm">Log in</a><a class="btn btn-primary" href="/signup?next=${here}" style="padding:7px 14px">Sign up</a>`;
+      slot.innerHTML = `<a href="/login?next=${here}">Log in</a><a class="btn btn-primary" href="/signup?next=${here}" style="padding:7px 14px">Sign up</a>`;
       return;
     }
     slot.innerHTML = `<div class="acct"><button type="button" class="avatar-btn" id="avatar" aria-haspopup="true" aria-expanded="false" aria-label="Account menu for ${esc(s.name)}">${esc(A.initials(s.name))}</button></div>`;

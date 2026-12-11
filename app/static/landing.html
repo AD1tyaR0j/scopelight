@@ -13,10 +13,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/styles.css?v=6">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/static/sketch.css?v=5">
-  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/sketch.css?v=6">
+  <script src="/static/theme.js?v=2"></script>
+  <script src="/static/account.js?v=2"></script>
   <script>
     (function () {
       try {
@@ -24,7 +25,8 @@
         var fromApp = sessionStorage.getItem("sl_to_home");
         if (fromApp) sessionStorage.removeItem("sl_to_home");
         var isBackForward = nav && nav.type === "back_forward";
-        if (matchMedia("(prefers-reduced-motion: reduce)").matches || fromApp || isBackForward) {
+        var hasAccess = window.ScopelightAccount && ScopelightAccount.hasAccess();
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches || fromApp || (isBackForward && hasAccess)) {
           document.documentElement.classList.add("sl-no-intro");
         } else {
           if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -38,9 +40,8 @@
     })();
   </script>
   <noscript><style>.sl-intro{display:none!important}</style></noscript>
-  <script src="/static/intro.js?v=6" defer></script>
-  <script src="/static/fx.js" defer></script>
-  <script src="/static/account.js"></script>
+  <script src="/static/intro.js?v=7" defer></script>
+  <script src="/static/fx.js?v=2" defer></script>
 </head>
 <body>
   <div class="sl-intro" id="sl-intro" role="dialog" aria-label="Scopelight welcome animation">
@@ -104,7 +105,8 @@
         <button type="button" class="icon-btn btn-ghost" data-theme-toggle aria-label="Toggle dark mode">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         </button>
-        <a class="hide-sm" href="/login" id="nav-login">Log in</a>
+        <a href="/login?next=/" id="nav-login">Log in</a>
+        <div id="nav-acct" class="acct" hidden></div>
         <a class="btn btn-primary" href="/app">Open the app</a>
       </nav>
     </div>
@@ -295,8 +297,51 @@
     </div>
   </footer>
   <script>
-    (function () { var s = window.ScopelightAccount && ScopelightAccount.current(); var a = document.getElementById("nav-login");
-      if (s && a) { a.textContent = "Hi, " + s.name.split(" ")[0]; a.href = "/app"; } })();
+    (function () {
+      var A = window.ScopelightAccount;
+      var loginLink = document.getElementById("nav-login");
+      var acctSlot = document.getElementById("nav-acct");
+      function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+      if (new URLSearchParams(location.search).get("welcome") === "1") {
+        history.replaceState(null, "", location.pathname + location.hash);
+      }
+      function closeMenu() {
+        var m = acctSlot && acctSlot.querySelector(".acct-menu");
+        if (m) m.remove();
+        var btn = document.getElementById("landing-avatar");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      }
+      function renderLandingNav() {
+        var s = A && A.current();
+        if (!s) {
+          if (loginLink) { loginLink.hidden = false; loginLink.href = "/login?next=/"; }
+          if (acctSlot) { acctSlot.hidden = true; acctSlot.innerHTML = ""; }
+          return;
+        }
+        if (loginLink) loginLink.hidden = true;
+        if (!acctSlot) return;
+        acctSlot.hidden = false;
+        acctSlot.innerHTML = '<button type="button" class="avatar-btn" id="landing-avatar" aria-haspopup="true" aria-expanded="false" aria-label="Account menu for ' + esc(s.name) + '">' + esc(A.initials(s.name)) + "</button>";
+        document.getElementById("landing-avatar").addEventListener("click", function (e) {
+          e.stopPropagation();
+          if (acctSlot.querySelector(".acct-menu")) { closeMenu(); return; }
+          acctSlot.insertAdjacentHTML("beforeend",
+            '<div class="acct-menu" role="menu">' +
+            '<div class="who"><b>' + esc(s.name) + '</b><span class="small muted">' + esc(s.email) + "</span></div>" +
+            '<a class="item" role="menuitem" href="/app">📝 Open workspace</a>' +
+            '<button type="button" role="menuitem" id="landing-out">↩ Sign out</button></div>');
+          this.setAttribute("aria-expanded", "true");
+          document.getElementById("landing-out").addEventListener("click", function () {
+            A.signOut();
+            closeMenu();
+            renderLandingNav();
+          });
+        });
+      }
+      document.addEventListener("click", function (e) { if (acctSlot && !acctSlot.contains(e.target)) closeMenu(); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenu(); });
+      renderLandingNav();
+    })();
   </script>
   <script src="/static/doodles.js"></script>
   <script src="/static/crowd-hero.js" defer></script>
