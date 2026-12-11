@@ -74,13 +74,34 @@ document.querySelectorAll("[data-goal]").forEach((b) => b.addEventListener("clic
 /* =====================================================================
    EXPORT: PDF (print) and Word (.doc)
    ===================================================================== */
-const DOC_CSS = `body{font:15px/1.6 Inter,system-ui,sans-serif;color:#0f172a;max-width:720px;margin:32px auto;padding:0 24px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:22px 0 6px}blockquote{margin:12px 0;padding:8px 14px;border-left:4px solid #0b63ce;background:#eef5ff;color:#334155}
-ul{padding-left:20px}li{margin:4px 0}.foot{margin-top:28px;color:#64748b;font-size:12px}`;
+const DOC_CSS = `body{font:14.5px/1.6 Inter,system-ui,sans-serif;color:#18181b;max-width:740px;margin:28px auto;padding:0 24px}
+.b-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:2px solid #18181b;padding-bottom:12px;margin-bottom:16px}
+.b-brand{font-weight:800;font-size:18px}.b-meta{font-size:12px;color:#52525b}
+.b-stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.b-pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid #cbd5e1}
+.b-pill.ok{background:#d3f9d8;color:#1e5628}.b-pill.warn{background:#fff3bf;color:#7a4f01}.b-pill.miss{background:#ffe3e3;color:#9c1f1f}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px}
+blockquote{margin:10px 0;padding:8px 14px;border-left:4px solid #1864ab;background:#eef5ff;color:#334155}
+ul{padding-left:20px}li{margin:4px 0}.foot{margin-top:26px;color:#64748b;font-size:11.5px;border-top:1px dashed #cbd5e1;padding-top:10px}
+@media print{@page{margin:16mm}}`;
 function briefHtml() {
   const date = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Project brief</title><style>${DOC_CSS}</style></head>
-    <body>${md($("#brief").value)}<p class="foot">Draft prepared with Scopelight on ${esc(date)}. Filled fields quote the client's own words.</p></body></html>`;
+  const c = state.review?.counts;
+  const clientName = $("#pr-client")?.value.trim();
+  const meName = $("#pr-me")?.value.trim();
+  const meta = [clientName && `Client: ${esc(clientName)}`, meName && `Prepared by: ${esc(meName)}`, `Date: ${esc(date)}`].filter(Boolean).join(" · ");
+  const pills = c ? `<div class="b-stats">
+    <span class="b-pill ok">${c.confirmed}/11 Confirmed</span>
+    <span class="b-pill warn">${c.unclear} Unclear</span>
+    <span class="b-pill miss">${c.missing} Missing</span>
+  </div>` : "";
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Project brief · Scopelight</title><style>${DOC_CSS}</style></head>
+    <body>
+      <div class="b-head"><div><div class="b-brand">Scopelight · Project Brief</div><div class="b-meta">${meta}</div></div></div>
+      ${pills}
+      ${md($("#brief").value)}
+      <p class="foot">Draft prepared with Scopelight on ${esc(date)}. Confirmed fields use the client's own words or noted call confirmations.</p>
+    </body></html>`;
 }
 $("#export-pdf").addEventListener("click", () => {
   const f = Object.assign(document.createElement("iframe"), { title: "print", style: "position:fixed;width:0;height:0;border:0;right:0;bottom:0" });
@@ -304,16 +325,33 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && demo.act
 })();
 
 /* =====================================================================
-   ACCOUNTS (browser-only): profile menu, Save to My briefs, drawer, welcome
+   UNIFIED CLIENT WORKSPACE (My projects), STAGE TRACKING & ENCRYPTED VAULT
    ===================================================================== */
 (() => {
   const A = window.ScopelightAccount;
   if (!A) return;
   const slot = $("#acct-slot");
   const here = encodeURIComponent(location.pathname + location.search);
+  const STAGES = [
+    ["intake", "Intake"],
+    ["questions", "Questions sent"],
+    ["estimated", "Estimated"],
+    ["proposal", "Proposal sent"],
+    ["signed", "Signed"],
+    ["active", "In progress"],
+  ];
+  const STAGE_LABEL = Object.fromEntries(STAGES);
+  let activeFilter = "all";
+
+  function updateProjectBadge() {
+    const n = A.projects().length;
+    const badge = $("#proj-count");
+    if (badge) badge.textContent = n ? `(${n})` : "";
+  }
 
   function renderNav() {
     const s = A.current();
+    updateProjectBadge();
     if (!s) {
       slot.innerHTML = `<a href="/login?next=${here}">Log in</a><a class="btn btn-primary" href="/signup?next=${here}" style="padding:7px 14px">Sign up</a>`;
       return;
@@ -327,51 +365,199 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && demo.act
     const s = A.current();
     $(".acct").insertAdjacentHTML("beforeend", `<div class="acct-menu" role="menu">
       <div class="who"><b>${esc(s.name)}</b><span class="small muted">${esc(s.email)}</span></div>
-      <button type="button" role="menuitem" id="m-briefs">📁 My briefs <span class="muted" style="margin-left:auto">${A.briefs().length}</span></button>
+      <button type="button" role="menuitem" id="m-briefs">📁 My projects <span class="muted" style="margin-left:auto">${A.projects().length}</span></button>
+      <button type="button" role="menuitem" id="m-vault">🔐 Encrypted backup</button>
       <button type="button" role="menuitem" id="m-out">↩ Sign out</button></div>`);
     $("#avatar").setAttribute("aria-expanded", "true");
     $("#m-briefs").addEventListener("click", () => { toggleMenu(false); openDrawer(); });
+    $("#m-vault").addEventListener("click", () => { toggleMenu(false); openVaultDialog("export"); });
     $("#m-out").addEventListener("click", () => { A.signOut(); toggleMenu(false); renderNav(); toast("Signed out"); });
     $("#m-briefs").focus();
   }
   document.addEventListener("click", (e) => { if (!e.target.closest(".acct")) toggleMenu(false); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { toggleMenu(false); closeDrawer(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { toggleMenu(false); closeDrawer(); closeVaultDialog(); } });
+
+  function saveCurrentProject(extraPatch = {}) {
+    if (!state.original) return null;
+    const first = state.original.split(REPLY_SEP)[0];
+    const client = $("#pr-client")?.value.trim() || "";
+    const rec = A.saveProject({
+      ...(state.activeProjectId ? { id: state.activeProjectId } : {}),
+      title: (client ? `${client} · ` : "") + first.replace(/\s+/g, " ").trim().slice(0, 56) + (first.length > 56 ? "…" : ""),
+      client,
+      text: state.original,
+      brief: $("#brief").value,
+      confirmed: state.review?.counts.confirmed ?? 0,
+      overrides: state.overrides || [],
+      baseline: state.baseline || null,
+      syncProjectId: state.source?.project || undefined,
+      ...extraPatch,
+    });
+    if (rec) state.activeProjectId = rec.id;
+    updateProjectBadge();
+    return rec;
+  }
+
+  window.syncActiveProject = (patch = {}) => {
+    if (!state.activeProjectId) return null;
+    const updated = A.updateProject(state.activeProjectId, {
+      text: state.original,
+      brief: $("#brief")?.value || "",
+      confirmed: state.review?.counts.confirmed ?? 0,
+      overrides: state.overrides || [],
+      baseline: state.baseline ?? undefined,
+      client: $("#pr-client")?.value.trim() || "",
+      ...patch,
+    });
+    updateProjectBadge();
+    return updated;
+  };
 
   function openDrawer() {
     closeDrawer();
-    const list = A.briefs();
+    const all = A.projects();
+    const stageCounts = STAGES.reduce((acc, [k]) => { acc[k] = all.filter((x) => (x.stage || "intake") === k).length; return acc; }, {});
+    if (activeFilter !== "all" && !stageCounts[activeFilter]) activeFilter = "all";
+    const list = activeFilter === "all" ? all : all.filter((b) => (b.stage || "intake") === activeFilter);
+    const isGuest = !A.current();
     document.body.insertAdjacentHTML("beforeend", `<div class="drawer-backdrop" id="dr-bg"></div>
       <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-h">
-        <div class="drawer-head"><h2 id="dr-h" style="font-size:1.1rem">My briefs</h2><button type="button" class="icon-btn btn-ghost" id="dr-x" aria-label="Close">✕</button></div>
-        <div class="drawer-body">${list.length ? list.map((b) => `
-          <div class="brief-card" data-id="${esc(b.id)}">
-            <span class="t">${esc(b.title)}</span>
-            <span class="meta"><span class="mini-ring" style="--p:${Math.round((b.confirmed / 11) * 100)}"></span>${b.confirmed}/11 confirmed · ${esc(new Date(b.saved).toLocaleDateString())}</span>
-            <span class="acts"><button type="button" class="chip primary" data-open>Open</button><button type="button" class="chip" data-del>Delete</button></span>
-          </div>`).join("") : `<p class="muted">No saved briefs yet. Review a request, then press <b>☆ Save</b> in the Brief tab.</p>`}</div>
+        <div class="drawer-head">
+          <div><h2 id="dr-h" style="font-size:1.1rem">My projects</h2>
+            <p class="small muted">${isGuest ? "Saved in this browser (guest mode)." : esc(A.current().email)}</p></div>
+          <button type="button" class="icon-btn btn-ghost" id="dr-x" aria-label="Close">✕</button>
+        </div>
+        <div class="dr-filters" role="group" aria-label="Filter by stage">
+          <button type="button" class="chip${activeFilter === "all" ? " primary" : ""}" data-stage-filter="all">All ${all.length}</button>
+          ${STAGES.filter(([k]) => stageCounts[k]).map(([k, lbl]) =>
+            `<button type="button" class="chip${activeFilter === k ? " primary" : ""}" data-stage-filter="${k}">${lbl} ${stageCounts[k]}</button>`).join("")}
+        </div>
+        <div class="drawer-body">${list.length ? list.map((b) => {
+          const st = b.stage || "intake";
+          const priceTxt = b.proposalSummary?.price ? `${money(b.proposalSummary.price, b.proposalSummary.currency || "INR")}` : b.baseline?.price ? `${money(b.baseline.price, b.baseline.currency || "INR")}` : "";
+          return `<div class="brief-card${state.activeProjectId === b.id ? " active" : ""}" data-id="${esc(b.id)}">
+            <div class="bc-top">
+              <span class="t">${esc(b.title)}</span>
+              <select class="stage-sel st-${esc(st)}" data-stage-pick aria-label="Project stage">
+                ${STAGES.map(([k, lbl]) => `<option value="${k}" ${st === k ? "selected" : ""}>${lbl}</option>`).join("")}
+              </select>
+            </div>
+            <span class="meta">
+              <span class="mini-ring" style="--p:${Math.round(((b.confirmed || 0) / 11) * 100)}"></span>${b.confirmed || 0}/11 confirmed
+              ${priceTxt ? ` · <b>${esc(priceTxt)}</b>` : ""}
+              ${b.baseline?.sealed ? ` · <span class="vpill ok">Signed</span>` : b.baseline ? ` · <span class="vpill">Locked</span>` : ""}
+              ${b.overrides?.length ? ` · ${b.overrides.length} note${b.overrides.length > 1 ? "s" : ""}` : ""}
+              · ${esc(new Date(b.updated || b.saved).toLocaleDateString())}
+            </span>
+            <span class="acts">
+              <button type="button" class="chip primary" data-open>Open</button>
+              <button type="button" class="chip" data-del>Delete</button>
+            </span>
+          </div>`;
+        }).join("") : `<p class="muted">${all.length ? `No projects in “${esc(STAGE_LABEL[activeFilter] || activeFilter)}”.` : "No saved projects yet. Review a request, then press <b>💾 Save project</b> in the Brief tab."}</p>`}</div>
+        <div class="drawer-foot">
+          <button type="button" class="chip" id="dr-export">⬇ Export backup</button>
+          <button type="button" class="chip" id="dr-import">⬆ Import backup</button>
+        </div>
       </aside>`);
     $("#dr-bg").addEventListener("click", closeDrawer);
     $("#dr-x").addEventListener("click", closeDrawer);
+    $("#dr-export").addEventListener("click", () => { closeDrawer(); openVaultDialog("export"); });
+    $("#dr-import").addEventListener("click", () => { closeDrawer(); openVaultDialog("import"); });
     $("#dr-x").focus();
+    document.querySelectorAll("[data-stage-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => { activeFilter = btn.dataset.stageFilter; openDrawer(); });
+    });
     document.querySelectorAll(".brief-card").forEach((c) => {
-      const b = list.find((x) => x.id === c.dataset.id);
-      c.querySelector("[data-open]").addEventListener("click", () => {
-        closeDrawer(); req.value = b.text; updateCount(); run().then(() => { if (b.brief) $("#brief").value = b.brief; selectTab("tab-brief"); });
+      const b = all.find((x) => x.id === c.dataset.id);
+      c.querySelector("[data-stage-pick]").addEventListener("change", (e) => {
+        A.updateProject(b.id, { stage: e.target.value });
+        openDrawer();
       });
-      c.querySelector("[data-del]").addEventListener("click", () => { A.deleteBrief(b.id); openDrawer(); toast("Deleted"); });
+      c.querySelector("[data-open]").addEventListener("click", async () => {
+        closeDrawer();
+        req.value = b.text;
+        updateCount();
+        state.activeProjectId = b.id;
+        state.overrides = Array.isArray(b.overrides) ? JSON.parse(JSON.stringify(b.overrides)) : [];
+        state.baseline = b.baseline ? JSON.parse(JSON.stringify(b.baseline)) : null;
+        if (b.client && $("#pr-client")) $("#pr-client").value = b.client;
+        await run({ keepOverrides: true });
+        if (b.brief) $("#brief").value = b.brief;
+        window.renderBaselineBar?.();
+        selectTab("tab-brief");
+      });
+      c.querySelector("[data-del]").addEventListener("click", () => {
+        if (state.activeProjectId === b.id) state.activeProjectId = null;
+        A.deleteProject(b.id);
+        updateProjectBadge();
+        openDrawer();
+        toast("Project deleted");
+      });
     });
   }
   function closeDrawer() { $("#dr-bg")?.remove(); $(".drawer")?.remove(); }
 
+  /* ---------- Encrypted cross-device vault dialog ---------- */
+  function closeVaultDialog() { const d = $("#vault-dlg"); if (d?.open) d.close(); d?.remove(); }
+  function openVaultDialog(tab = "export") {
+    closeVaultDialog();
+    const dlg = document.createElement("dialog");
+    dlg.id = "vault-dlg"; dlg.className = "vault-dlg"; dlg.setAttribute("aria-labelledby", "vd-h");
+    dlg.innerHTML = `<div class="sync-in">
+      <div class="sync-top"><h2 id="vd-h">🔐 Encrypted backup (.scopelight)</h2><button type="button" class="icon-btn" id="vd-x" aria-label="Close">✕</button></div>
+      <p class="small muted">Move all your accounts, saved projects, call notes, rates, and baselines to another browser or device. Everything stays encrypted with your passphrase—nothing touches the server.</p>
+      <div class="vault-tabs"><button type="button" class="chip${tab === "export" ? " primary" : ""}" id="vd-t-exp">Export backup</button><button type="button" class="chip${tab === "import" ? " primary" : ""}" id="vd-t-imp">Import backup</button></div>
+      <form id="vd-form" class="sync-new" style="margin-top:4px">
+        ${tab === "import" ? `<label>Backup file (<code>.scopelight</code>)<input type="file" id="vd-file" accept=".scopelight,application/json" required></label>` : ""}
+        <label>${tab === "export" ? "Choose a passphrase (4+ characters)" : "Enter the backup passphrase"}<input type="password" id="vd-pass" minlength="4" required autocomplete="off" placeholder="Passphrase"></label>
+        <p id="vd-err" class="auth-error" hidden role="alert"></p>
+        <button type="submit" class="primary">${tab === "export" ? "Download encrypted backup" : "Decrypt & restore projects"}</button>
+      </form>
+    </div>`;
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) closeVaultDialog(); });
+    $("#vd-x").addEventListener("click", closeVaultDialog);
+    $("#vd-t-exp").addEventListener("click", () => openVaultDialog("export"));
+    $("#vd-t-imp").addEventListener("click", () => openVaultDialog("import"));
+    $("#vd-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = $("#vd-err"); err.hidden = true;
+      const pass = $("#vd-pass").value;
+      try {
+        if (tab === "export") {
+          const cipher = await A.exportVault(pass);
+          const a = Object.assign(document.createElement("a"), {
+            href: URL.createObjectURL(new Blob([cipher], { type: "application/json" })),
+            download: `scopelight-backup-${new Date().toISOString().slice(0, 10)}.scopelight`,
+          });
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          closeVaultDialog();
+          toast("Encrypted backup downloaded");
+        } else {
+          const f = $("#vd-file").files[0];
+          if (!f) { err.textContent = "Pick a .scopelight file first."; err.hidden = false; return; }
+          const res = await A.importVault(await f.text(), pass);
+          closeVaultDialog();
+          activeFilter = "all";
+          renderNav();
+          toast(`Restored ${res.projectsAdded} project(s) and ${res.accountsAdded} account(s)`);
+          openDrawer();
+        }
+      } catch (ex) { err.textContent = ex.message || "Operation failed"; err.hidden = false; }
+    });
+  }
+
+  $("#open-projects")?.addEventListener("click", openDrawer);
+
   $("#save-brief").addEventListener("click", () => {
-    if (!A.current()) { location.href = `/signup?next=${here}`; return; }
     if (!state.original) return;
-    const first = state.original.split(REPLY_SEP)[0];
-    A.saveBrief({ title: first.replace(/\s+/g, " ").trim().slice(0, 60) + (first.length > 60 ? "…" : ""),
-      text: state.original, brief: $("#brief").value, confirmed: state.review?.counts.confirmed ?? 0 });
+    saveCurrentProject();
     $("#save-brief").textContent = "★ Saved";
-    setTimeout(() => { $("#save-brief").textContent = "☆ Save"; }, 1800);
-    toast("Saved to My briefs");
+    setTimeout(() => { $("#save-brief").textContent = "💾 Save project"; }, 1800);
+    toast("Saved to My projects");
   });
 
   const p = new URLSearchParams(location.search);
@@ -379,7 +565,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && demo.act
   if (p.get("welcome") === "1" && s) {
     const w = $("#welcome");
     w.hidden = false;
-    w.innerHTML = `<span>👋 Welcome, <b>${esc(s.name.split(" ")[0])}</b>! Review a request, then press <b>☆ Save</b> to keep it in My briefs.</span><button type="button" class="chip" id="w-x">Got it</button>`;
+    w.innerHTML = `<span>👋 Welcome, <b>${esc(s.name.split(" ")[0])}</b>! Review a request, then press <b>💾 Save project</b> to track it in My projects.</span><button type="button" class="chip" id="w-x">Got it</button>`;
     $("#w-x").addEventListener("click", () => { w.hidden = true; });
     history.replaceState(null, "", location.pathname + location.hash);
   }

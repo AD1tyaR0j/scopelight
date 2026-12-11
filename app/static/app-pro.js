@@ -29,6 +29,7 @@ render = function (r) {  // eslint-disable-line no-global-assign
   _baseRender(r);
   $("#est-out").innerHTML = ""; $("#scope-out").innerHTML = ""; $("#form-out").hidden = true;
   state.estStale = true;
+  renderBaselineBar();
   if (!$("#p-estimate").hidden) runEstimate();
 };
 
@@ -51,8 +52,9 @@ async function runEstimate() {
   $("#est-out").innerHTML = `<div class="skel" aria-busy="true"></div>`;
   try {
     const e = await api("/api/estimate", { text: state.original, rate, currency, hours_per_week: hpw,
-      use_llm: $("#use-llm").checked });
+      use_llm: $("#use-llm").checked, overrides: state.overrides || [] });
     state.estimate = e; state.estStale = false;
+    window.syncActiveProject?.({ stage: "estimated" });
     renderEstimate(e);
   } catch (err) { $("#est-out").innerHTML = ""; toast(err.message); }
   finally { btn.disabled = false; }
@@ -113,13 +115,108 @@ const KIND = {
   new: ["bad", "New"], changed: ["warn", "Changed"], possible: ["warn", "Possible extra"], confirm: ["warn", "Was a maybe"],
   removed: ["muted", "Removed"], info: ["info", "New info"], in_scope: ["ok", "In scope"],
 };
+
+function renderBaselineBar() {
+  const bar = $("#sg-baseline");
+  if (!bar) return;
+  const b = state.baseline;
+  if (b) {
+    bar.innerHTML = `<span class="vpill ok">${b.sealed ? "Signed baseline" : "Locked baseline"}</span>
+      <span class="small">${esc(b.label)}${b.price ? ` · ${money(b.price, b.currency || "INR")}` : ""}</span>
+      <button type="button" class="chip" id="sg-unlock" style="margin-left:auto">Use current draft</button>`;
+    $("#sg-unlock")?.addEventListener("click", () => {
+      state.baseline = null;
+      window.syncActiveProject?.({ baseline: null });
+      renderBaselineBar();
+      toast("Comparing against current draft");
+    });
+  } else {
+    bar.innerHTML = `<span class="vpill">Current draft</span>
+      <span class="small muted">Comparing against your current workspace brief.</span>
+      <button type="button" class="chip" id="sg-lock-now" style="margin-left:auto">🔒 Lock as baseline</button>`;
+    $("#sg-lock-now")?.addEventListener("click", () => {
+      if (!state.original) { toast("Review a request first"); return; }
+      window.lockScopeBaseline({
+        label: $("#pr-client")?.value.trim() ? `Brief for ${$("#pr-client").value.trim()}` : "Locked brief baseline",
+        price: state.proposal?.price || null,
+        currency: $("#est-cur")?.value || "INR",
+        rate: Number($("#est-rate")?.value) || 800,
+      });
+    });
+  }
+}
+window.renderBaselineBar = renderBaselineBar;
+
+window.lockScopeBaseline = function (opts = {}) {
+  if (!state.original) return;
+  state.baseline = {
+    text: opts.text || state.original,
+    overrides: opts.overrides ? JSON.parse(JSON.stringify(opts.overrides)) : JSON.parse(JSON.stringify(state.overrides || [])),
+    label: opts.label || "Locked proposal baseline",
+    price: opts.price || null,
+    currency: opts.currency || $("#est-cur")?.value || "INR",
+    rate: opts.rate || Number($("#est-rate")?.value) || 800,
+    lockedAt: Date.now(),
+    signedAt: opts.signedAt || null,
+    sealed: Boolean(opts.sealed),
+  };
+  window.syncActiveProject?.({
+    baseline: state.baseline,
+    stage: state.baseline.sealed ? "signed" : undefined,
+  });
+  renderBaselineBar();
+  toast(state.baseline.sealed ? "Signed proposal verified & locked as baseline" : "Scope baseline locked");
+};
+
+async function unpackFrag(code) {
+  const s = code.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+  const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  if (code[0] === "j") return JSON.parse(new TextDecoder().decode(bytes));
+  if (code[0] === "z" && "DecompressionStream" in window) {
+    const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+    return JSON.parse(new TextDecoder().decode(buf));
+  }
+  throw new Error("Unsupported link format");
+}
+
+$("#sg-import-signed")?.addEventListener("click", () => {
+  const box = $("#sg-signed-box");
+  box.hidden = !box.hidden;
+  if (!box.hidden) $("#sg-signed-input").focus();
+});
+$("#sg-signed-cancel")?.addEventListener("click", () => { $("#sg-signed-box").hidden = true; });
+$("#sg-signed-apply")?.addEventListener("click", async () => {
+  const raw = ($("#sg-signed-input")?.value || "").trim();
+  const m = raw.match(/#s=([\w-]+)/);
+  if (!m) { toast("Paste a valid signed proposal link containing #s=..."); return; }
+  try {
+    const data = await unpackFrag(m[1]);
+    if (!data?.p || !data?.sig) throw new Error("Missing signed proposal payload");
+    const chk = await api("/api/proposal/verify", { proposal: data.p, ...data.sig });
+    if (!chk.valid) { toast("Seal check failed: proposal was altered after signing"); return; }
+    window.lockScopeBaseline({
+      label: `${data.p.title || "Proposal"} · Signed by ${data.sig.signer}`,
+      price: data.p.price,
+      currency: data.p.currency,
+      rate: data.p.rate || Number($("#est-rate")?.value) || 800,
+      signedAt: data.sig.signed_at,
+      sealed: true,
+    });
+    $("#sg-signed-box").hidden = true;
+    $("#sg-signed-input").value = "";
+  } catch (e) { toast(e.message || "Could not read signed link"); }
+});
+
 $("#scope-sample").addEventListener("click", () => { $("#scope-msg").value = SCOPE_SAMPLE; $("#scope-msg").focus(); });
 $("#scope-go").addEventListener("click", async () => {
   const message = $("#scope-msg").value;
   if (!state.review) { toast("Review a request first"); return; }
   if (!message.trim()) { toast("Paste the client's new message first"); $("#scope-msg").focus(); return; }
   const btn = $("#scope-go"); btn.disabled = true; btn.innerHTML = '<span class="spin" aria-hidden="true"></span> Checking…';
-  try { renderScope(await api("/api/scope-check", { agreed: state.original, message }), message); }
+  const base = state.baseline;
+  const agreedText = base ? base.text : state.original;
+  const agreedOverrides = base ? (base.overrides || []) : (state.overrides || []);
+  try { renderScope(await api("/api/scope-check", { agreed: agreedText, message, agreed_overrides: agreedOverrides }), message); }
   catch (e) { toast(e.message); }
   finally { btn.disabled = false; btn.textContent = "Check scope"; }
 });
@@ -134,10 +231,39 @@ function markText(text, changes) {
   }
   return out + esc(text.slice(pos));
 }
+function scopePrintHtml(r, message, extraTxt) {
+  const date = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  const baseLabel = state.baseline ? `${state.baseline.label}` : "Agreed project brief";
+  const clientName = $("#pr-client")?.value.trim();
+  const meName = $("#pr-me")?.value.trim();
+  const meta = [clientName && `Client: ${esc(clientName)}`, meName && `Prepared by: ${esc(meName)}`, `Date: ${esc(date)}`].filter(Boolean).join(" · ");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Scope Change Request</title>
+    <style>
+      body{font:14px/1.6 Inter,system-ui,sans-serif;color:#18181b;max-width:740px;margin:28px auto;padding:0 24px}
+      .hdr{border-bottom:2px solid #18181b;padding-bottom:12px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+      .brand{font-weight:800;font-size:18px}.sub{font-size:12px;color:#52525b}
+      .pill{display:inline-block;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px;background:${r.verdict === "in_scope" ? "#d3f9d8" : "#ffe3e3"};color:${r.verdict === "in_scope" ? "#1e5628" : "#9c1f1f"}}
+      .box{padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin:12px 0;white-space:pre-wrap}
+      ul{padding-left:18px}li{margin:6px 0}
+      .draft{padding:14px;border-left:4px solid #1864ab;background:#f1f5f9;white-space:pre-wrap;font-size:13.5px}
+      .foot{margin-top:26px;font-size:11.5px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:10px}
+    </style></head><body>
+    <div class="hdr"><div><div class="brand">Scopelight · Scope Check</div><div class="sub">${meta}</div></div>
+      <span class="pill">${r.verdict === "in_scope" ? "Within scope" : "Change request needed"}</span></div>
+    <p><b>Baseline:</b> ${esc(baseLabel)}</p>
+    <p><b>Summary:</b> ${esc(r.summary)}${esc(extraTxt)}</p>
+    <h3>Client message</h3><div class="box">${esc(message)}</div>
+    <h3>Items flagged</h3><ul>${r.changes.map((c) => `<li><b>${esc(KIND[c.kind][1])} — ${esc(c.label)}:</b> ${esc(c.note)}${c.high_h ? ` (${c.low_h}–${c.high_h} h)` : ""}${c.quote ? ` — <i>“${esc(c.quote)}”</i>` : ""}</li>`).join("")}</ul>
+    <h3>Reply / Change Request Draft</h3><div class="draft">${esc($("#sg-text")?.value || r.message)}</div>
+    <p class="foot">Prepared with Scopelight. Work outside the agreed baseline starts only after written client approval.</p>
+    </body></html>`;
+}
 function renderScope(r, message) {
   const est = state.estimate;
-  const extra = r.extra_high_h && est
-    ? ` · about ${money(r.extra_low_h * est.rate, est.currency)}–${money(r.extra_high_h * est.rate, est.currency)} at your rate` : "";
+  const useRate = state.baseline?.rate || est?.rate;
+  const useCur = state.baseline?.currency || est?.currency || "INR";
+  const extra = r.extra_high_h && useRate
+    ? ` · about ${money(r.extra_low_h * useRate, useCur)}–${money(r.extra_high_h * useRate, useCur)} at your rate` : "";
   const ok = r.verdict === "in_scope";
   $("#scope-out").innerHTML = `
     <div class="sg-verdict ${ok ? "ok" : "bad"}"><span class="sg-ic" aria-hidden="true">${ok ? "✓" : "!"}</span>
@@ -149,9 +275,17 @@ function renderScope(r, message) {
         <p class="small muted">${esc(c.note)}${c.high_h ? ` · ${c.low_h}–${c.high_h} h` : ""}</p>
         ${c.quote ? `<q class="small">${esc(c.quote)}</q>` : ""}</div></li>`).join("")}</ul>
     <div class="panel-bar" style="margin-top:14px"><p>${ok ? "Reply" : "Change request draft"}: edit before sending.</p>
-      <button type="button" class="primary" id="sg-copy">Copy message</button></div>
+      <div class="row" style="gap:8px"><button type="button" id="sg-print">Print / PDF</button>
+      <button type="button" class="primary" id="sg-copy">Copy message</button></div></div>
     <textarea id="sg-text" rows="9" aria-label="Change request message">${esc(r.message)}</textarea>`;
   $("#sg-copy").addEventListener("click", () => copy($("#sg-text").value, "Message"));
+  $("#sg-print").addEventListener("click", () => {
+    const f = Object.assign(document.createElement("iframe"), { title: "print", style: "position:fixed;width:0;height:0;border:0;right:0;bottom:0" });
+    document.body.appendChild(f);
+    f.srcdoc = scopePrintHtml(r, message, extra);
+    f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 1500); };
+    toast("Choose “Save as PDF” in the print dialog");
+  });
 }
 
 /* =========================================================================
@@ -178,6 +312,7 @@ $("#form-link").addEventListener("click", async () => {
   const url = `${location.origin}/answer#f=${b64e({ v: 1, id, q: qs })}`;
   const msg = `Hi! To give you an accurate quote I have ${qs.length} quick question${qs.length > 1 ? "s" : ""}. You can answer them here (takes about 2 minutes): ${url}`;
   const out = $("#form-out");
+  window.syncActiveProject?.({ stage: "questions" });
   out.hidden = false;
   out.innerHTML = `<div class="form-card">
     <p><b>Answer form ready.</b> The client answers ${qs.length} question${qs.length > 1 ? "s" : ""} with simple inputs, then sends you a link back. Opening that link updates this brief automatically.</p>

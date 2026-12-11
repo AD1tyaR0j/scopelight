@@ -10,7 +10,7 @@ const MODE_LABEL = { "rules": "Rules engine", "rules+llm": "Rules + AI (verified
 const REPLY_SEP = "\n\n--- Client reply ---\n";
 
 const $ = (s) => document.querySelector(s);
-const state = { review: null, original: "" };
+const state = { review: null, original: "", overrides: [], activeProjectId: null, baseline: null, proposal: null };
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function esc(s) {
@@ -65,28 +65,42 @@ document.querySelectorAll("[data-sample]").forEach((b) => b.addEventListener("cl
 req.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") run(); });
 $("#go").addEventListener("click", run);
 
-async function run() {
+async function run(opts = {}) {
   const text = req.value;
   if (!text.trim()) { toast("Paste a request first"); req.focus(); return; }
+  if (!opts.keepOverrides) {
+    state.overrides = [];
+    if (text !== state.original) state.baseline = null;
+  }
   const btn = $("#go");
   btn.disabled = true; btn.innerHTML = '<span class="spin" aria-hidden="true"></span> Reviewing…';
   $("#results").setAttribute("aria-busy", "true");
   try {
-    const r = await api("/api/review", { text, use_llm: $("#use-llm").checked });
+    const r = await api("/api/review", { text, use_llm: $("#use-llm").checked, overrides: state.overrides });
     state.original = text;
-    $("#reply").value = ""; $("#diff").innerHTML = "";
+    if (!opts.keepReply) { $("#reply").value = ""; $("#diff").innerHTML = ""; }
     render(r);
     window.onReviewed?.(r, text);
     $("#empty").hidden = true;
     $("#results").hidden = false;
-    selectTab("tab-review");
-    $("#results").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+    if (!opts.stayTab) selectTab("tab-review");
+    if (!opts.noScroll) $("#results").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
   } catch (e) { toast(e.message); }
   finally {
     btn.disabled = false; btn.textContent = "Review request";
     $("#results").setAttribute("aria-busy", "false");
   }
 }
+
+async function refreshOverrides() {
+  if (!state.original) return;
+  try {
+    const r = await api("/api/review", { text: state.original, use_llm: $("#use-llm").checked, overrides: state.overrides });
+    render(r);
+    window.syncActiveProject?.();
+  } catch (e) { toast(e.message); }
+}
+window.refreshWithOverrides = refreshOverrides;
 
 /* ---------- render ---------- */
 function countUp(el, to) {
@@ -194,31 +208,114 @@ function renderReview(r) {
   const groups = { unclear: [], confirmed: [], excluded: [] };
   r.items.forEach((i) => groups[itemKind(i)].push(i));
   const missing = r.slots.filter((s) => s.status === "missing");
+  const slotOpts = r.slots.map((s) => `<option value="${s.slot}">${esc(s.label)}</option>`).join("");
+  const callBar = `<div class="call-bar">
+    <div class="call-top">
+      <span class="small"><b>Call notes &amp; manual confirmations</b> ${state.overrides.length ? `<span class="badge ok">${state.overrides.length} edited</span>` : ""}</span>
+      <div class="row" style="gap:6px">
+        ${state.overrides.length ? `<button type="button" class="chip" id="ov-clear">Reset edits</button>` : ""}
+        <button type="button" class="chip" id="ov-toggle">+ Log call note</button>
+      </div>
+    </div>
+    <form id="ov-form" class="ov-form" hidden>
+      <select id="ov-slot" aria-label="Field">${slotOpts}</select>
+      <input id="ov-val" type="text" maxlength="300" placeholder="e.g. Launch 25 March 2027, Budget Rs. 45,000, or Booking confirmed on call" required>
+      <button type="submit" class="primary">Confirm</button>
+    </form>
+  </div>`;
   const block = (key, title, hint, list) => list.length ? `
     <div class="group"><h3><span class="label ${key}">${title}</span> ${list.length} <span class="muted small" style="font-weight:400">${hint}</span></h3>
     <ul class="items">${list.map(itemHTML).join("")}</ul></div>` : "";
-  $("#p-review").innerHTML =
+  $("#p-review").innerHTML = callBar +
     block("unclear", "Unclear", "Mentioned, but needs a decision", groups.unclear) +
-    block("confirmed", "Confirmed", "Stated explicitly by the client", groups.confirmed) +
+    block("confirmed", "Confirmed", "Stated explicitly or confirmed on a call", groups.confirmed) +
     block("excluded", "Out of scope", "Explicitly not wanted", groups.excluded) +
-    (missing.length ? `<div class="group"><h3><span class="label missing">Missing</span> ${missing.length} <span class="muted small" style="font-weight:400">Not mentioned at all</span></h3>
-      <ul class="missing-list">${missing.map((s) => `<li>${esc(s.label)}</li>`).join("")}</ul></div>` : "") +
+    (missing.length ? `<div class="group"><h3><span class="label missing">Missing</span> ${missing.length} <span class="muted small" style="font-weight:400">Not mentioned at all (click to add from call)</span></h3>
+      <ul class="missing-list">${missing.map((s) => `<li><button type="button" class="miss-add" data-miss-slot="${s.slot}" data-miss-label="${esc(s.label)}">${esc(s.label)} <span>+</span></button></li>`).join("")}</ul>
+      <div id="miss-inline" class="ov-form" hidden></div></div>` : "") +
     (r.vague_terms.length ? `<div class="group"><h3>Vague words</h3><ul class="vague-list">${r.vague_terms.map((v) =>
       `<li><b>“${esc(v.term)}”</b>: ${esc(v.why)}. <span class="muted">${esc(v.suggestion)}.</span></li>`).join("")}</ul></div>` : "");
   $("#p-review").querySelectorAll(".item").forEach((b, n) => {
     b.style.setProperty("--i", Math.min(n, 12));
     b.addEventListener("click", () => flash(b.dataset.id));
   });
+  $("#ov-toggle")?.addEventListener("click", () => {
+    const f = $("#ov-form");
+    f.hidden = !f.hidden;
+    if (!f.hidden) $("#ov-val").focus();
+  });
+  $("#ov-clear")?.addEventListener("click", () => {
+    state.overrides = [];
+    refreshOverrides();
+    toast("Call-note edits reset");
+  });
+  $("#ov-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = $("#ov-val").value.trim();
+    if (!val) return;
+    state.overrides.push({ action: "add", slot: $("#ov-slot").value, value: val, note: "Confirmed on call (by you)" });
+    refreshOverrides();
+    toast("Added to brief");
+  });
+  $("#p-review").querySelectorAll("[data-ov-confirm], [data-ov-exclude]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const action = btn.hasAttribute("data-ov-confirm") ? "confirm" : "exclude";
+      state.overrides.push({ action, slot: btn.dataset.slot, match: btn.dataset.val,
+        note: action === "confirm" ? "Confirmed on call / by you" : "Marked out of scope by you" });
+      refreshOverrides();
+      toast(action === "confirm" ? "Confirmed from call/note" : "Marked out of scope");
+    });
+  });
+  $("#p-review").querySelectorAll("[data-ov-undo]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const slot = btn.dataset.slot, val = (btn.dataset.val || "").toLowerCase();
+      const idx = state.overrides.findIndex((o) => o.slot === slot && ((o.match || o.value || "").toLowerCase() === val));
+      if (idx >= 0) state.overrides.splice(idx, 1);
+      refreshOverrides();
+      toast("Override undone");
+    });
+  });
+  $("#p-review").querySelectorAll(".miss-add").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const box = $("#miss-inline");
+      const slot = btn.dataset.missSlot, label = btn.dataset.missLabel;
+      box.hidden = false;
+      box.innerHTML = `<input id="miss-val" type="text" maxlength="300" placeholder="${esc(label)}: what did the client confirm?" aria-label="${esc(label)}">
+        <button type="button" class="primary" id="miss-save">Save</button>
+        <button type="button" class="chip" id="miss-cancel">Cancel</button>`;
+      $("#miss-val").focus();
+      const submit = () => {
+        const v = $("#miss-val").value.trim();
+        if (!v) return;
+        state.overrides.push({ action: "add", slot, value: v, note: "Confirmed on call (by you)" });
+        refreshOverrides();
+        toast(`${label} confirmed`);
+      };
+      $("#miss-save").addEventListener("click", submit);
+      $("#miss-val").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
+      $("#miss-cancel").addEventListener("click", () => { box.hidden = true; });
+    });
+  });
 }
 function itemHTML(i) {
   const k = itemKind(i);
-  return `<li><button type="button" class="item ${k}" data-id="${i.id}" data-slot="${i.slot}" aria-label="${esc(`${STATUS_LABEL[k]}: ${i.slot_label}: ${i.value}. Show in original.`)}">
+  const srcTag = i.source === "llm" ? "AI · verified" : i.source === "reply" ? "From reply"
+    : i.source === "manual" ? (i.excluded ? "Excluded by you" : "Confirmed by you") : "";
+  const actions = i.source === "manual"
+    ? `<button type="button" class="ov-btn" data-ov-undo data-slot="${esc(i.slot)}" data-val="${esc(i.value)}">↺ Undo</button>`
+    : i.status === "unclear"
+      ? `<button type="button" class="ov-btn ok" data-ov-confirm data-slot="${esc(i.slot)}" data-val="${esc(i.value)}">✓ Confirm</button>` +
+        `<button type="button" class="ov-btn" data-ov-exclude data-slot="${esc(i.slot)}" data-val="${esc(i.value)}">✕ Out of scope</button>`
+      : "";
+  return `<li class="item-wrap"><button type="button" class="item ${k}" data-id="${i.id}" data-slot="${i.slot}" aria-label="${esc(`${STATUS_LABEL[k]}: ${i.slot_label}: ${i.value}. Show in original.`)}">
     <span class="top-line"><span class="label ${k}">${STATUS_LABEL[k]}</span><span class="muted small">${esc(i.slot_label)}</span>
-    ${i.source !== "rules" ? `<span class="label src">${i.source === "llm" ? "AI · verified" : "From reply"}</span>` : ""}</span>
+    ${srcTag ? `<span class="label src${i.source === "manual" ? " manual" : ""}">${srcTag}</span>` : ""}</span>
     <span class="val">${esc(i.value)}</span>
     <span class="why">${esc(i.reason)}</span>
     ${i.evidence && i.evidence.quote !== i.value ? `<span class="quote">“${esc(i.evidence.quote)}”</span>` : ""}
-  </button></li>`;
+  </button>${actions ? `<div class="ov-acts">${actions}</div>` : ""}</li>`;
 }
 function flash(id) {
   const marks = [...document.querySelectorAll("#original mark")].filter((m) => m.dataset.ids.split(" ").includes(id));

@@ -99,7 +99,7 @@ def health() -> dict:
 
 @app.post("/api/review", response_model=Review)
 def review(req: ReviewRequest) -> Review:
-    return pipeline.review(req.text, use_llm=req.use_llm)
+    return pipeline.review(req.text, use_llm=req.use_llm, overrides=req.overrides)
 
 
 @app.post("/api/update", response_model=UpdateResponse)
@@ -114,13 +114,13 @@ def run_agent(req: AgentRequest) -> AgentResponse:
 
 @app.post("/api/estimate", response_model=EstimateResponse)
 def make_estimate(req: EstimateRequest) -> EstimateResponse:
-    r = pipeline.review(req.text, use_llm=req.use_llm)
+    r = pipeline.review(req.text, use_llm=req.use_llm, overrides=req.overrides)
     return estimate.estimate(r, req.rate, req.currency, req.hours_per_week)
 
 
 @app.post("/api/scope-check", response_model=ScopeResponse)
 def scope_check(req: ScopeRequest) -> ScopeResponse:
-    return scope.check(req.agreed, req.message)
+    return scope.check(req.agreed, req.message, agreed_overrides=req.agreed_overrides)
 
 
 def _b64(data: str) -> bytes:
@@ -156,7 +156,7 @@ def document_intake(req: DocumentRequest) -> DocumentResponse:
 @app.post("/api/proposal", response_model=Proposal)
 def make_proposal(req: ProposalRequest) -> Proposal:
     from datetime import date
-    r = pipeline.review(req.text, use_llm=req.use_llm)
+    r = pipeline.review(req.text, use_llm=req.use_llm, overrides=req.overrides)
     start = date.fromisoformat(req.start) if req.start else None
     return proposal.build(r, req.rate, req.currency, req.hours_per_week, start=start, price=req.price,
                           freelancer=req.freelancer, client=req.client)

@@ -65,3 +65,10 @@ def test_proposal_api_roundtrip():
     assert v.json()["valid"]
     assert client.post("/api/proposal/seal", json={"proposal": p, "signer": "x"}).status_code == 422
     assert client.get("/proposal").status_code == 200
+
+
+def test_proposal_optional_addons():
+    p = build()
+    names = {a.name: a for a in p.optional_addons}
+    assert "Blog" in names and names["Blog"].price > 0
+    assert not any("blog" in d.name.lower() for d in p.deliverables)

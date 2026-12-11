@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: .75rem; padding: 1px 6px; border-radi
 .changes li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .9rem; }
 
 .toast { position: fixed; top: 74px; right: 20px; background: var(--text); color: var(--bg); padding: 9px 14px;
-  border-radius: 10px; opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity .2s, transform .2s; z-index: 40; box-shadow: var(--shadow); }
+  border-radius: 10px; opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity .2s, transform .2s; z-index: 70; box-shadow: var(--shadow); }
 .toast.show { opacity: 1; transform: none; }
 @media (max-width: 600px) { .toast { left: 16px; right: 16px; text-align: center; } }
 .app-foot { text-align: center; padding: 8px 16px 32px; }
@@ -694,11 +694,11 @@ body.demo-on .app-foot { padding-bottom: 110px; }
 .acct-menu button:hover, .acct-menu a.item:hover { background: var(--bg-2); }
 
 /* My briefs drawer */
-.drawer-backdrop { position: fixed; inset: 0; background: rgba(8, 12, 22, .45); z-index: 48; animation: fadeIn .2s ease both; }
+.drawer-backdrop { position: fixed; inset: 0; background: rgba(8, 12, 22, .45); z-index: 59; animation: fadeIn .2s ease both; }
 @keyframes fadeIn { from { opacity: 0; } }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); z-index: 49; background: var(--surface); border-left: 1px solid var(--border);
-  box-shadow: var(--shadow-lg); display: flex; flex-direction: column; animation: slideIn .3s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes slideIn { from { transform: translateX(40px); opacity: 0; } }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); z-index: 60; background: var(--surface); border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg); display: flex; flex-direction: column; animation: slideIn .24s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes slideIn { from { transform: translateX(40px); } }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--border); }
 .drawer-body { padding: 16px 20px; overflow: auto; overscroll-behavior: contain; display: grid; gap: 10px; align-content: start; }
 .brief-card { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); display: grid; gap: 6px; }
@@ -998,3 +998,46 @@ mark.sg.info, mark.sg.muted { background: var(--accent-soft); color: var(--accen
 .sync-tl li.me { background: var(--accent-soft); }
 .sync-tl p { font-size: .88rem; white-space: pre-wrap; margin-top: 2px; }
 .sync-ch { font-size: 1.1rem; }
+
+/* ===================== Top 5 Productivity Features ===================== */
+/* 1. Manual overrides & call notes */
+.call-bar { margin-bottom: 14px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--border-2); background: var(--surface-2); display: grid; gap: 8px; }
+.call-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ov-form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ov-form select, .ov-form input { font: inherit; font-size: .88rem; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--surface); color: var(--text); min-width: 0; }
+.ov-form input { flex: 1 1 200px; }
+.item-wrap { display: grid; gap: 4px; }
+.ov-acts { display: flex; gap: 6px; flex-wrap: wrap; padding-left: 8px; }
+.ov-btn { font-size: .76rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-2); color: var(--text-2); }
+.ov-btn.ok { color: var(--ok-fg); border-color: var(--ok-line); background: var(--ok-bg); }
+.ov-btn:hover { border-color: var(--accent); color: var(--accent); }
+.miss-add { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; border: 1px dashed var(--miss-line); background: var(--miss-bg); color: var(--miss-fg); font-size: .84rem; font-weight: 600; }
+.miss-add:hover { border-style: solid; filter: brightness(.97); }
+.label.src.manual { background: var(--accent-soft); color: var(--accent); }
+
+/* 2. Unified Projects drawer & Vault dialog */
+.dr-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.drawer-body { flex: 1; }
+.drawer-foot { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+.bc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.stage-sel { font: inherit; font-size: .74rem; font-weight: 700; padding: 3px 7px; border-radius: 999px; border: 1px solid var(--border-2); background: var(--surface); color: var(--text); max-width: 128px; }
+.stage-sel.st-signed, .stage-sel.st-active { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-line); }
+.stage-sel.st-proposal, .stage-sel.st-estimated { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.brief-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent); }
+.vault-dlg { width: min(460px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); overscroll-behavior: contain; }
+.vault-dlg::backdrop { background: rgba(10, 15, 26, .45); backdrop-filter: blur(3px); }
+.vault-tabs { display: flex; gap: 6px; }
+
+/* 3. Scope Guard Baseline Bar */
+.sg-base { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); }
+.sg-signed-box { margin-bottom: 10px; padding: 12px; border-radius: 11px; border: 1px dashed var(--accent); background: var(--accent-soft); display: grid; gap: 8px; }
+
+/* 4. Optional add-ons chooser in Proposal */
+.addon-cfg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); display: grid; gap: 8px; }
+.addon-cfg h4 { margin: 0; font-size: .92rem; }
+.addon-rows { display: grid; gap: 6px; }
+.addon-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+.addon-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+.addon-name { flex: 1 1 180px; font-size: .9rem; }
+.addon-price-in { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: .88rem; }
+.addon-price-in input { width: 88px; font: inherit; padding: 4px 7px; border-radius: 7px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); text-align: right; }

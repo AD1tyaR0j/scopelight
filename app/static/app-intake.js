@@ -184,7 +184,7 @@ async function buildProposal() {
   try {
     const p = await api("/api/proposal", { text: state.original, rate, currency, hours_per_week: hpw, price,
       start: $("#pr-start").value || null, freelancer: $("#pr-me").value.trim(), client: $("#pr-client").value.trim(),
-      use_llm: $("#use-llm").checked });
+      use_llm: $("#use-llm").checked, overrides: state.overrides || [] });
     p._src = state.original;
     state.proposal = p; renderProposal(p);
   } catch (err) { $("#pr-out").innerHTML = ""; toast(err.message); }
@@ -207,14 +207,31 @@ function proposalBody(p) {
 }
 
 function renderProposal(p) {
+  const addons = p.optional_addons || [];
+  const sym = SYM[p.currency] || "";
+  const addonsHtml = addons.length ? `<div class="addon-cfg">
+    <h4>Optional add-ons for the client <span class="muted small" style="font-weight:400">(tick any you want the client to be able to add before signing)</span></h4>
+    <div class="addon-rows">${addons.map((a, idx) => `<label class="addon-row">
+      <input type="checkbox" class="pr-addon-on" data-idx="${idx}" checked>
+      <span class="addon-name"><b>${esc(a.name)}</b> <span class="small muted">${a.low_h}–${a.high_h} h</span></span>
+      <span class="addon-price-in">${sym}<input type="number" class="pr-addon-price" data-idx="${idx}" min="0" step="50" value="${Math.round(a.price)}" aria-label="Price for ${esc(a.name)}"></span>
+    </label>`).join("")}</div></div>` : "";
   $("#pr-out").innerHTML = `
     ${p.warnings.map((w) => `<p class="pp-warn">⚠ ${esc(w)}</p>`).join("")}
     <div class="pp">${proposalBody(p)}</div>
-    <div class="panel-bar" style="margin-top:14px"><p>Send it for sign-off, or export it.</p>
+    ${addonsHtml}
+    <div class="panel-bar" style="margin-top:14px"><p>Send it for sign-off, lock it for Scope guard, or export it.</p>
       <div class="row" style="gap:8px; flex-wrap:wrap"><button type="button" id="pr-md">.md</button>
         <button type="button" id="pr-print">Print / PDF</button>
+        <button type="button" id="pr-lock">🔒 Lock as baseline</button>
         <button type="button" class="primary" id="pr-send">Send for sign-off</button></div></div>
     <div id="pr-link"></div>`;
+  const chosenAddons = () => [...document.querySelectorAll(".pr-addon-on:checked")].map((cb) => {
+    const idx = Number(cb.dataset.idx);
+    const a = addons[idx];
+    const customPrice = Math.max(0, Number(document.querySelector(`.pr-addon-price[data-idx="${idx}"]`)?.value ?? a.price) || 0);
+    return { ...a, price: customPrice };
+  });
   $("#pr-md").addEventListener("click", () => download(p.markdown, "proposal.md"));
   let viewHash = null;
   const viewPack = packLink({ p: strip(p) }).then((h) => { viewHash = h; return h; });
@@ -222,17 +239,29 @@ function renderProposal(p) {
     const h = viewHash || await viewPack;
     window.open(`/proposal#v=${h}`, "_blank", "noopener");
   });
+  $("#pr-lock").addEventListener("click", () => {
+    window.lockScopeBaseline?.({
+      label: p.title || "Locked proposal",
+      price: p.price,
+      currency: p.currency,
+      rate: p.rate || Number($("#est-rate").value) || 800,
+    });
+    selectTab("tab-scope");
+  });
   $("#pr-send").addEventListener("click", async () => {
     const body = strip(p);
+    const offeredAddons = chosenAddons();
     const id = Math.random().toString(36).slice(2, 10);
     const store_ = (() => { try { return JSON.parse(localStorage.getItem(PROP_KEY)) || {}; } catch { return {}; } })();
-    store_[id] = { canon: canon(body), at: Date.now() };
+    store_[id] = { canon: canon(body), base: body, addons: offeredAddons, at: Date.now() };
     const keep = Object.entries(store_).sort((a, b) => b[1].at - a[1].at).slice(0, 20);
     try { localStorage.setItem(PROP_KEY, JSON.stringify(Object.fromEntries(keep))); } catch {}
-    const url = `${location.origin}/proposal#p=${await packLink({ id, p: body })}`;
+    const payload = offeredAddons.length ? { id, p: body, addons: offeredAddons } : { id, p: body };
+    const url = `${location.origin}/proposal#p=${await packLink(payload)}`;
+    window.syncActiveProject?.({ stage: "proposal", client: $("#pr-client").value.trim(), proposalSummary: { price: p.price, currency: p.currency, url } });
     const msg = `Hi${p.client ? " " + p.client : ""}! Here is the proposal for your project. You can review it and accept it here: ${url}`;
     $("#pr-link").innerHTML = `<div class="form-card">
-      <p><b>Sign-off link ready.</b> The client reviews the proposal, types their name to accept, and sends you back a sealed copy. Opening it shows whether anything was changed.</p>
+      <p><b>Sign-off link ready.</b>${offeredAddons.length ? ` Includes ${offeredAddons.length} optional add-on${offeredAddons.length > 1 ? "s" : ""} the client can tick before signing.` : ""} The client reviews the proposal, types their name to accept, and sends you back a sealed copy.</p>
       <div class="link-row"><input readonly value="${esc(url)}" aria-label="Sign-off link"><button type="button" class="primary" id="pl-copy">Copy link</button></div>
       <div class="row" style="gap:8px; flex-wrap:wrap">
         <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Share on WhatsApp</a>
@@ -241,4 +270,4 @@ function renderProposal(p) {
     $("#pl-copy").addEventListener("click", () => copy(url, "Sign-off link"));
   });
 }
-const strip = (p) => { const { markdown, warnings, _src, ...rest } = p; return rest; };  // eslint-disable-line no-unused-vars
+const strip = (p) => { const { markdown, warnings, optional_addons, rate, _src, ...rest } = p; return rest; };  // eslint-disable-line no-unused-vars

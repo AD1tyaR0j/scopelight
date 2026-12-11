@@ -62,7 +62,8 @@ def brief_markdown(text: str, items: list[Item]) -> str:
     ]
     for s in L.SLOTS:
         its = g[s.key]
-        conf = [i.value for i in its if i.status == Status.confirmed and not i.excluded]
+        conf_items = [i for i in its if i.status == Status.confirmed and not i.excluded]
+        conf = [f"{i.value} (confirmed by you)" if i.source == "manual" else i.value for i in conf_items]
         unclear = [i for i in its if i.status == Status.unclear]
         if conf:
             val = _join(conf)
@@ -75,7 +76,7 @@ def brief_markdown(text: str, items: list[Item]) -> str:
         else:
             val = TBC
         lines.append(f"- **{s.label}:** {val}")
-    excl = [i.value for i in items if i.excluded]
+    excl = [f"{i.value} (excluded by you)" if i.source == "manual" else i.value for i in items if i.excluded]
     if excl:
         lines += ["", "## Out of scope (client said)", *[f"- {v}" for v in dict.fromkeys(excl)]]
     return "\n".join(lines) + "\n"
