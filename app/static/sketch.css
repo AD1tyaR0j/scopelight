@@ -270,6 +270,10 @@ mark.hl.confirmed { --hl: var(--hl-g); } mark.hl.unclear { --hl: var(--hl-y); } 
 .auth-switch { border: 2px solid var(--ink); border-radius: var(--rough-2) !important; background: var(--paper-2) !important; }
 .auth-switch-pill { background: var(--hl-y) !important; border: 1.6px solid var(--ink); border-radius: var(--rough-3) !important; }
 .auth-card h1, .auth-card h2 { font-size: 2rem; }
+.peek, .acct-menu button { border: 0 !important; box-shadow: none !important; background: none !important; }
+.peek:hover:not(:disabled), .acct-menu button:hover:not(:disabled) { transform: none !important; box-shadow: none !important; }
+.acct-menu button:hover { background: var(--bg-2) !important; }
+.avatar-btn { border-radius: 50% !important; padding: 0 !important; }
 
 /* ===================== dashboard, answer form, proposal ===================== */
 .cm td { border: 1.6px solid var(--ink); border-radius: var(--rough-3) !important; font-family: var(--hand); font-size: 1.05rem; }
@@ -429,6 +433,8 @@ html.sl-intro-lock, html.sl-intro-lock body { overflow: hidden; height: 100%; }
   margin: 2px 0 0; font-family: var(--note); font-size: 1.18rem; color: var(--muted);
   opacity: 0; animation: sl-fade .45s 1.45s forwards;
 }
+.sl-intro.to-auth { pointer-events: none; }
+.sl-intro.to-auth .sl-intro-inner { opacity: 0; transform: scale(.96); transition: opacity .22s ease, transform .22s ease; }
 .sl-intro.is-leaving { pointer-events: none; animation: sl-intro-curtain .62s cubic-bezier(.4, 0, .2, 1) forwards; }
 .sl-intro.is-leaving .sl-intro-btn { animation: sl-intro-zoom .62s cubic-bezier(.4, 0, .2, 1) forwards; }
 @keyframes sl-intro-drop {

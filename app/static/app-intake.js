@@ -80,6 +80,10 @@ composer.addEventListener("drop", (e) => {
 const _renderBeforeIntake = render;
 render = function (r) {  // eslint-disable-line no-global-assign
   _renderBeforeIntake(r);
+  if (state.proposal && state.proposal._src !== r.original) {
+    state.proposal = null;
+    $("#pr-out").innerHTML = "";
+  }
   const src = state.source && state.source.data.review.original === r.original ? state.source : null;
   if (!src) { if (state.source) state.source = null; $("#source").hidden = true; $("#orig-h").textContent = "Original request"; return; }
   if (src.kind === "chat") decorateChat(r, src.data); else decorateDoc(r, src.data);
@@ -179,7 +183,9 @@ async function buildProposal() {
   try { localStorage.setItem("scopelight-me", $("#pr-me").value.trim()); } catch {}
   try {
     const p = await api("/api/proposal", { text: state.original, rate, currency, hours_per_week: hpw, price,
-      start: $("#pr-start").value || null, freelancer: $("#pr-me").value.trim(), client: $("#pr-client").value.trim() });
+      start: $("#pr-start").value || null, freelancer: $("#pr-me").value.trim(), client: $("#pr-client").value.trim(),
+      use_llm: $("#use-llm").checked });
+    p._src = state.original;
     state.proposal = p; renderProposal(p);
   } catch (err) { $("#pr-out").innerHTML = ""; toast(err.message); }
   finally { btn.disabled = false; }
@@ -210,7 +216,12 @@ function renderProposal(p) {
         <button type="button" class="primary" id="pr-send">Send for sign-off</button></div></div>
     <div id="pr-link"></div>`;
   $("#pr-md").addEventListener("click", () => download(p.markdown, "proposal.md"));
-  $("#pr-print").addEventListener("click", async () => window.open(`/proposal#v=${await packLink({ p: strip(p) })}`, "_blank", "noopener"));
+  let viewHash = null;
+  const viewPack = packLink({ p: strip(p) }).then((h) => { viewHash = h; return h; });
+  $("#pr-print").addEventListener("click", async () => {
+    const h = viewHash || await viewPack;
+    window.open(`/proposal#v=${h}`, "_blank", "noopener");
+  });
   $("#pr-send").addEventListener("click", async () => {
     const body = strip(p);
     const id = Math.random().toString(36).slice(2, 10);
@@ -230,4 +241,4 @@ function renderProposal(p) {
     $("#pl-copy").addEventListener("click", () => copy(url, "Sign-off link"));
   });
 }
-const strip = (p) => { const { markdown, warnings, ...rest } = p; return rest; };  // eslint-disable-line no-unused-vars
+const strip = (p) => { const { markdown, warnings, _src, ...rest } = p; return rest; };  // eslint-disable-line no-unused-vars

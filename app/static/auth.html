@@ -12,21 +12,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/styles.css?v=6">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/static/sketch.css?v=5">
-  <script src="/static/theme.js"></script>
-  <script src="/static/account.js"></script>
+  <link rel="stylesheet" href="/static/sketch.css?v=6">
+  <script src="/static/theme.js?v=2"></script>
+  <script src="/static/account.js?v=2"></script>
 </head>
 <body class="auth-body">
   <main class="auth">
     <!-- brand side: hand-drawn clients and notes -->
     <section class="auth-art" aria-hidden="true">
       <div class="aurora"><span></span><span></span><span></span></div>
-      <a class="brand auth-brand" href="/">
+      <div class="brand auth-brand">
         <img src="/static/icon.svg?v=4" alt="" width="36" height="36" style="border-radius:10px">
         <span class="wordmark">Scope<span>light</span></span>
-      </a>
+      </div>
       <div class="auth-doodle">
         <p class="sticky" style="--r:-3deg">“Need a website <mark class="hl unclear">asap</mark>,<br>budget is <mark class="hl unclear">flexible</mark> 🙏”</p>
         <div class="auth-crowd"><span class="person" data-doodle="person" data-seed="2"></span><span class="person" data-doodle="person" data-seed="27"></span><span class="person" data-doodle="person" data-seed="16"></span></div>
@@ -45,7 +45,7 @@
     <!-- form side -->
     <section class="auth-panel">
       <div class="auth-top">
-        <a href="/app" class="muted small auth-skip">Continue as guest →</a>
+        <a href="/" class="muted small auth-skip" data-guest-enter>Continue as guest →</a>
         <button type="button" class="icon-btn btn-ghost" data-theme-toggle aria-label="Toggle dark mode">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         </button>
@@ -91,11 +91,12 @@
 
           <p class="auth-error" id="error" role="alert" hidden></p>
           <button type="submit" class="primary btn-lg auth-submit" id="submit">Log in</button>
+          <button type="button" class="auth-guest-btn" id="guest-btn" data-guest-enter>Continue as guest →</button>
         </form>
 
         <p class="auth-foot small muted" id="foot">New here? <a href="/signup" data-go="signup">Create an account</a></p>
       </div>
-      <p class="auth-note small muted">Accounts are a convenience, not a requirement: everything works as a guest.</p>
+      <p class="auth-note small muted">Accounts live in <b>this browser only</b> (not a requirement: every core feature works as a guest).</p>
     </section>
   </main>
 
@@ -104,12 +105,28 @@
   (function () {
     var A = window.ScopelightAccount, $ = function (s) { return document.querySelector(s); };
     var next = new URLSearchParams(location.search).get("next");
-    var safeNext = next && /^\/[a-z0-9/?=&#._-]*$/i.test(next) && !next.startsWith("//") ? next : "/app";
-    if (A.current()) { location.replace(safeNext); return; }
+    var safeNext = next && /^\/[a-z0-9/?=&#._-]*$/i.test(next) && !next.startsWith("//") ? next : "/";
+    function markReturnFlags(url) {
+      try {
+        if (url === "/" || url.indexOf("/?") === 0 || url.indexOf("/#") === 0) sessionStorage.setItem("sl_to_home", "1");
+        else if (url.indexOf("/app") === 0) sessionStorage.setItem("sl_from_home", "1");
+      } catch (e) {}
+    }
+    if (A.current()) { markReturnFlags(safeNext); location.replace(safeNext); return; }
+    document.querySelectorAll("[data-guest-enter]").forEach(function (el) {
+      if (el.tagName === "A") el.href = safeNext;
+      el.addEventListener("click", function (e) {
+        e.preventDefault();
+        A.continueAsGuest();
+        markReturnFlags(safeNext);
+        location.href = safeNext;
+      });
+    });
     var mode = location.pathname.indexOf("signup") >= 0 ? "signup" : "login";
+    var qSuffix = location.search || "";
     var COPY = {
-      login: { title: "Welcome back", sub: "Log in to open your saved briefs.", btn: "Log in", foot: 'New here? <a href="/signup" data-go="signup">Create an account</a>', ac: "current-password" },
-      signup: { title: "Create your account", sub: "Save every brief and pick up where you left off.", btn: "Create account", foot: 'Already have an account? <a href="/login" data-go="login">Log in</a>', ac: "new-password" },
+      login: { title: "Welcome back", sub: "Log in to open your saved briefs, or continue as a guest.", btn: "Log in", foot: 'New here? <a href="/signup' + qSuffix + '" data-go="signup">Create an account</a>', ac: "current-password" },
+      signup: { title: "Create your account", sub: "Save every brief in this browser and pick up where you left off.", btn: "Create account", foot: 'Already have an account? <a href="/login' + qSuffix + '" data-go="login">Log in</a>', ac: "new-password" },
     };
 
     function setMode(m, push) {
@@ -170,6 +187,7 @@
         if (mode === "signup") await A.signUp(name, email, pw); else await A.logIn(email, pw);
         $("#card").classList.add("success");
         btn.textContent = "✓ Done";
+        markReturnFlags(safeNext);
         setTimeout(function () { location.href = safeNext + (safeNext.indexOf("?") >= 0 ? "&" : "?") + "welcome=1"; }, 650);
       } catch (err) {
         showError(err.message || "Something went wrong.");

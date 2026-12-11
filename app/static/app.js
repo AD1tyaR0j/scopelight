@@ -137,6 +137,7 @@ function render(r) {
   $("#brief").value = r.brief_markdown;
   renderChecklist(r);
   renderQuestions(r);
+  requestAnimationFrame(updateTabNav);
 }
 
 function renderFields(r) {
