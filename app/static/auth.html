@@ -113,13 +113,14 @@
       } catch (e) {}
     }
     if (A.current()) { markReturnFlags(safeNext); location.replace(safeNext); return; }
+    var guestTarget = "/";
     document.querySelectorAll("[data-guest-enter]").forEach(function (el) {
-      if (el.tagName === "A") el.href = safeNext;
+      if (el.tagName === "A") el.href = guestTarget;
       el.addEventListener("click", function (e) {
         e.preventDefault();
         A.continueAsGuest();
-        markReturnFlags(safeNext);
-        location.href = safeNext;
+        markReturnFlags(guestTarget);
+        location.href = guestTarget;
       });
     });
     var mode = location.pathname.indexOf("signup") >= 0 ? "signup" : "login";
