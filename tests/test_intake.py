@@ -134,3 +134,83 @@ def test_ocr_retries_once_on_rate_limit(monkeypatch):
     monkeypatch.setattr(llm.OpenAICompatible, "_post", fake_post)
     monkeypatch.setattr(llm.time, "sleep", lambda s: None)
     assert llm.ocr(b"img", "image/png") == "Budget is Rs. 60,000." and len(calls) == 2
+
+
+def test_hinglish_voice_note_with_spaces_and_devanagari_romanization(monkeypatch):
+    devanagari_heard = "हमें 5 पेज की वेबसाइट चाहिए, ऑनलाइन बुकिंग, बजट 35 हजार रुपये, ब्लॉग शायद, लॉगिन नहीं चाहिए।"
+    monkeypatch.setattr(llm, "transcriber", lambda: (lambda audio, name: devanagari_heard))
+    wa = (
+        "04/12/2026, 10:15 am - Meera Shah: \u202aWhatsApp Audio 2026-12-04.opus (file attached)\u202c\n"
+        "04/12/2026, 10:16 am - Rahul Dev: Sure!"
+    )
+    r = chat.review_chat(wa, audio={"whatsapp audio 2026-12-04.opus": b"OggSfake"})
+    voice = [m for m in r.messages if m.kind == "voice"]
+    assert voice and "website" in voice[0].text and "35 hazar rupees" in voice[0].text
+    by_slot = {(i.slot, i.status.value): i for i in r.review.items}
+    assert ("project_type", "confirmed") in by_slot
+    assert ("pages", "confirmed") in by_slot
+    assert ("budget", "confirmed") in by_slot
+    assert ("features", "confirmed") in by_slot  # booking
+    assert ("features", "unclear") in by_slot    # blog shayad
+    assert any(i.slot == "features" and i.excluded for i in r.review.items)  # login nahi chahiye
+
+
+def test_direct_devanagari_review_preserves_grounding():
+    from app.engine import pipeline
+    raw = "हमें 5 पेज की वेबसाइट चाहिए, बजट 35 हजार रुपये, ब्लॉग शायद, लॉगिन नहीं चाहिए।"
+    rev = pipeline.review(raw)
+    assert rev.grounding["rate"] == 1.0
+    for it in rev.items:
+        assert rev.original[it.evidence.start:it.evidence.end] == it.evidence.quote
+        assert it.value in it.evidence.quote
+    assert any(i.slot == "budget" and i.status.value == "confirmed" for i in rev.items)
+    assert any(i.slot == "features" and i.excluded for i in rev.items)
+
+
+def test_standalone_voice_note_endpoint_and_providers(monkeypatch):
+    import httpx
+    b64 = base64.b64encode(b"OggSfake").decode()
+    # 1. No provider configured -> clear actionable 422
+    monkeypatch.setattr(llm, "transcriber", lambda: None)
+    r422 = client.post("/api/voice-note", json={"filename": "hinglish.opus", "data_b64": b64})
+    assert r422.status_code == 422 and "AI provider" in r422.json()["detail"]
+
+    # 2. Whisper/Groq sends Hinglish Roman prompt + audio/ogg MIME
+    seen = {}
+
+    def fake_whisper(url, *, headers=None, data=None, files=None, timeout=None, **kw):
+        seen.update({"url": url, "data": data, "mime": files["file"][2]})
+        return httpx.Response(200, json={"text": "Humein website chahiye, budget 30 hazar rupaye, launch agle hafte."})
+
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.delenv("LLM_SPEECH_MODEL", raising=False)
+    monkeypatch.setattr(httpx, "post", fake_whisper)
+    # Restore real llm.transcriber before calling endpoint via TestClient
+    monkeypatch.undo()
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.delenv("LLM_SPEECH_MODEL", raising=False)
+    monkeypatch.setattr(httpx, "post", fake_whisper)
+    r200 = client.post("/api/voice-note", json={"filename": "hinglish.opus", "data_b64": b64})
+    assert r200.status_code == 200 and r200.json()["kind"] == "voice"
+    assert seen["mime"] == "audio/ogg" and "Hinglish" in seen["data"]["prompt"]
+    assert any(i["slot"] == "budget" and i["status"] == "confirmed" for i in r200.json()["review"]["items"])
+
+    # 3. Gemini native audio support + Devanagari auto-romanization
+    def fake_gemini(url, *, headers=None, json=None, timeout=None, **kw):
+        seen["gemini_url"] = url
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "हमें वेबसाइट चाहिए, बजट 40 हजार रुपये"}]}}]})
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(httpx, "post", fake_gemini)
+    r_gem = client.post("/api/voice-note", json={"filename": "voice.m4a", "data_b64": b64})
+    assert r_gem.status_code == 200 and ":generateContent" in seen["gemini_url"]
+    assert "website" in r_gem.json()["review"]["original"]
+
+
+def test_voice_only_chat_error_includes_skip_reason(monkeypatch):
+    monkeypatch.setattr(llm, "transcriber", lambda: None)
+    wa = "04/12/2026, 10:15 am - Meera Shah: PTT-20261204-WA0007.opus (file attached)"
+    with pytest.raises(ValueError, match="speech-to-text"):
+        chat.review_chat(wa, audio={"PTT-20261204-WA0007.opus": b"OggS"})

@@ -66,23 +66,25 @@ HEDGES = rx(
     "optional", "optionally", "if budget allows", "depending on", "tbd", "tba",
     "roughly", "approx", "approximately", r"around(?=\s*(?:[$₹€£]|rs|\d))",
     r"about(?=\s*(?:[$₹€£]|rs\b|\d))", "-ish", "or something", "we'll see",
-    "not decided", "undecided", "if we can", "shayad",
+    "not decided", "undecided", "if we can", "shayad", "lagbhag", "kareeb",
     # Hinglish hedges: "soch raha hoon" (I'm thinking of), "agar possible ho" (if possible), "dekhte hain" (we'll see)
-    r"soch\s+rah[aei]", "sochenge", "soch lenge", "agar possible", "ho sake to", "ho sake toh", "dekhte hain",
-    "pata nahi", "future mein", "baad mein", "zaroorat pade to",
+    r"soch\s+rah[aei]", "socha hai", "sochenge", "soch lenge", "agar possible", "agar ho sake", "ho sake to",
+    "ho sake toh", "dekhte hain", "dekh lenge", "pata nahi", "future mein", "future me", "baad mein", "baad me",
+    "zaroorat pade to", "aas paas", "aas-paas",
 )
 # hedges that typically trail the thing they hedge: "a blog, if possible"
 TRAILING_HEDGES = re.compile(
     r"^\s*(?:if possible|ideally|would be nice|nice to have|or so|if budget allows|"
-    r"or something|maybe|probably|optional(?:ly)?|hopefully|not sure)\b", re.I)
+    r"or something|maybe|probably|optional(?:ly)?|hopefully|not sure|shayad|baad me(?:in)?)\b", re.I)
 
 NEGATION_BEFORE = rx(
     "no", "not", "without", "don't", "dont", "do not", "doesn't", "does not", "won't",
-    "no need for", "skip", "exclude", "excluding", "except", "never", "nahi",
+    "no need for", "skip", "exclude", "excluding", "except", "never", "nahi", "mat", "bina",
 )
 NEGATION_AFTER = rx(
     "not needed", "not required", "isn't needed", "is not needed", "not necessary",
     "unnecessary", "not a priority right now", "not needed right now", "nahi chahiye",
+    "nahi banana", "rehne do", "hata do", "chhod do", "mat daalna", "mat rakhna", "zaroorat nahi",
 )
 
 # --- Vague terms -----------------------------------------------------------------
@@ -106,7 +108,8 @@ VAGUE: list[VagueGroup] = [
                rx("fast", "scalable", "robust", "secure", "high performance", "world-class")),
     VagueGroup("deadline", "Timing word with no calendar date", "Ask for an exact launch date",
                rx("quickly", "asap", "a.s.a.p", "as soon as possible", "soon", "urgent", "urgently",
-                  "right away", "at the earliest", "immediately", "fast turnaround", "jaldi", "jaldi se")),
+                  "right away", "at the earliest", "immediately", "fast turnaround", "jaldi", "jaldi se",
+                  "fatafat", "jitna jaldi")),
     VagueGroup("budget", "Price word with no amount", "Ask for a budget range in numbers",
                rx("affordable", "cheap", "reasonable", "low budget", "low-budget", "tight budget",
                   "budget-friendly", "inexpensive", "not too expensive", "low cost", "low-cost", "sasta")),
@@ -176,9 +179,9 @@ ABS_DATE = re.compile(
     re.I)
 WEEKDAY = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)"
 REL_DATE = re.compile(
-    rf"\b(?:(?:next|agle)\s+\d+\s+(?:days?|weeks?|months?|din|hafte|mahine)"
-    rf"|\d+\s+(?:days?|weeks?|months?|din|hafte|mahine)\s+(?:ke\s+andar|mein|me|tak)\b"
-    rf"|agle\s+(?:hafte|mahine|saal)|is\s+(?:hafte|mahine)|next\s+(?:week|month|year|{WEEKDAY})|this\s+(?:week|month|weekend|{WEEKDAY})"
+    rf"\b(?:(?:next|agle|agla)\s+\d+\s+(?:days?|weeks?|months?|din|hafte|mahine)"
+    rf"|(?:\d+|ek|do|teen|char)\s+(?:days?|weeks?|months?|din|hafte|mahine)(?:\s+(?:ke\s+andar|mein|me|tak))?"
+    rf"|agl[ea]\s+(?:hafte?|mahine|saal)|is\s+(?:hafte?|mahine|weekend)|kal|parso|next\s+(?:week|month|year|{WEEKDAY})|this\s+(?:week|month|weekend|{WEEKDAY})"
     rf"|(?:in|within)\s+(?:a|one|two|three|four|five|six|\d+)\s+(?:days?|weeks?|months?)"
     rf"|end\s+of\s+(?:the\s+)?(?:week|month|year|quarter)|(?:by|before|on)\s+{WEEKDAY}"
     rf"|tomorrow|by\s+(?:early|mid|late)\s+{MONTHS}|(?:early|mid|late)\s+{MONTHS}"
@@ -189,14 +192,15 @@ TIMING_WORDS = rx("deadline", "launch by", "launch on", "launch date", "launchin
                   "live by", "ready by", "deliver by", "delivered by", "timeline", "needed by", "need it by",
                   "finish by", "done by", "complete by", "completed by")
 
-CURRENCY = r"(?:\$|usd|us\$|₹|rs\.?|inr|€|eur|£|gbp|rupees|dollars|euros|pounds)"
+CURRENCY = r"(?:\$|usd|us\$|₹|rs\.?|inr|€|eur|£|gbp|rupees|rupaye|rupay|dollars|euros|pounds)"
 MONEY = re.compile(
-    rf"(?:{CURRENCY}\s?\d[\d,]*(?:\.\d+)?\s?(?:k|lakh|lakhs|l|lac|thousand|cr|crore)?\b"
-    rf"|\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakh|lakhs|lac|thousand|crore)?\s?{CURRENCY}(?![\w]))"
+    rf"(?:{CURRENCY}\s?\d[\d,]*(?:\.\d+)?\s?(?:k|lakh|lakhs|l|lac|thousand|hazar|hazaar|hajar|cr|crore)?\b"
+    rf"|\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakh|lakhs|lac|thousand|hazar|hazaar|hajar|cr|crore)?\s?{CURRENCY}(?![\w])"
+    rf"|\b\d[\d,]*(?:\.\d+)?\s?(?:hazar|hazaar|hajar)\b)"
     rf"(?:\s*(?:-|to|–)\s*(?:{CURRENCY}\s?)?\d[\d,]*(?:\.\d+)?\s?(?:k|lakh|lakhs|thousand)?)?",
     re.I)
-BUDGET_WORD = rx("budget", "pay", "spend", "fee", "fees")
-BARE_AMOUNT = re.compile(r"\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakh|lakhs|lac|thousand)?\b", re.I)
+BUDGET_WORD = rx("budget", "pay", "spend", "fee", "fees", "kharcha")
+BARE_AMOUNT = re.compile(r"\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakh|lakhs|lac|thousand|hazar|hazaar|hajar)?\b", re.I)
 
 PLATFORMS = rx(
     "wordpress", "shopify", "wix", "squarespace", "webflow", "framer", "woocommerce", "magento",

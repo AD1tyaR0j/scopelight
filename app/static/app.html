@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/styles.css?v=7">
+  <link rel="stylesheet" href="/static/styles.css?v=8">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap">
   <link rel="stylesheet" href="/static/sketch.css?v=7">
   <script src="/static/theme.js?v=2"></script>
@@ -120,6 +120,9 @@
         <label class="imp-btn" title="PDF, Word (.docx), a screenshot (PNG, JPG, WebP) or a .txt file">
           <input type="file" id="imp-doc" accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.txt,.md" hidden>
           <span class="imp-ic" aria-hidden="true">📄</span> Document or screenshot <span class="muted small">PDF / Word / image</span></label>
+        <label class="imp-btn" title="Upload an English or Hinglish voice note (.opus, .ogg, .m4a, .mp3, .wav)">
+          <input type="file" id="imp-voice" accept=".opus,.ogg,.m4a,.mp3,.wav,.aac,.amr,.webm,audio/*" hidden>
+          <span class="imp-ic" aria-hidden="true">🎤</span> Voice note <span class="muted small">.opus / .mp3</span></label>
         <span class="muted small hide-sm">or drop a file here</span>
       </div>
       <label for="req" class="sr-only">Client request</label>
@@ -137,6 +140,11 @@
             <span>AI assist</span>
           </label>
           <span id="llm-note" class="muted small">Not configured. The offline rules engine is used.</span>
+          <select id="mic-lang" class="mic-lang" hidden aria-label="Voice dictation language">
+            <option value="en-IN" selected>Mic: En-IN / Hinglish</option>
+            <option value="hi-IN">Mic: हिन्दी / Hinglish</option>
+            <option value="en-US">Mic: English (US)</option>
+          </select>
         </div>
         <div class="row">
           <span id="count" class="muted small">0 / 20,000</span>
@@ -345,10 +353,10 @@
     <button type="button" class="chip" id="demo-exit">Exit demo</button>
   </div>
   <footer class="app-foot muted small">Scopelight makes drafts only. Review everything before sending it to a client.<br>Made by Team Quintet with the help of AI (Claude by Anthropic).</footer>
-  <script src="/static/app.js?v=5"></script>
-  <script src="/static/app-extras.js?v=3"></script>
+  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app-extras.js?v=4"></script>
   <script src="/static/app-pro.js?v=3"></script>
-  <script src="/static/app-intake.js?v=3"></script>
+  <script src="/static/app-intake.js?v=4"></script>
   <script src="/static/app-sync.js?v=2"></script>
   <script src="/static/doodles.js"></script>
 </body>

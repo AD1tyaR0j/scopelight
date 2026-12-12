@@ -178,14 +178,20 @@ renderHist();
    ===================================================================== */
 (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const mic = $("#mic");
+  const mic = $("#mic"), langSel = $("#mic-lang");
   if (!SR) return;
   mic.hidden = false;
+  if (langSel) {
+    langSel.hidden = false;
+    try { const saved = localStorage.getItem("scopelight-mic-lang"); if (saved) langSel.value = saved; } catch {}
+    langSel.addEventListener("change", () => { try { localStorage.setItem("scopelight-mic-lang", langSel.value); } catch {} });
+  }
   let rec = null, base = "";
   mic.addEventListener("click", () => {
     if (rec) { rec.stop(); return; }
     rec = new SR();
-    rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || "en-IN";
+    const lang = langSel?.value || "en-IN";
+    rec.continuous = true; rec.interimResults = true; rec.lang = lang;
     base = req.value;
     let finalText = "";
     rec.onresult = (e) => {
@@ -202,7 +208,7 @@ renderHist();
     try {
       rec.start();
       mic.classList.add("listening"); mic.setAttribute("aria-pressed", "true");
-      toast("Listening… click the mic again to stop");
+      toast(`Listening (${lang === "hi-IN" ? "हिन्दी / Hinglish" : lang === "en-IN" ? "En-IN / Hinglish" : lang})… click mic to stop`);
     } catch {
       rec = null;
       toast("Voice input couldn't start here");

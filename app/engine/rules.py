@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from . import lexicon as L
+from . import hinglish, lexicon as L
 from .models import Evidence, Item, Span, Status, VagueTerm
 from .text import Clause, segment, subclauses
 
@@ -134,6 +134,49 @@ def _cut_at_hedge(text: str, a: int, b: int) -> int:
 
 def extract(text: str) -> tuple[list[Item], list[VagueTerm], list[str]]:
     """Run the rules engine. Returns (items, vague_terms, warnings)."""
+    if hinglish.has_devanagari(text):
+        latin, spans = hinglish.to_latin_with_map(text)
+        items, vague, warnings = _extract_raw(latin)
+        return _remap_items(text, items, spans), _remap_vague(text, vague, spans), warnings
+    return _extract_raw(text)
+
+
+def _remap_items(orig: str, items: list[Item], spans: list[tuple[int, int]]) -> list[Item]:
+    if not spans:
+        return items
+    n = len(spans)
+    out: list[Item] = []
+    for it in items:
+        ev = it.evidence
+        vs = it.value_span
+        ca = spans[min(max(0, ev.start), n - 1)][0] if ev else 0
+        ce = spans[min(max(0, ev.end - 1), n - 1)][1] if ev and ev.end > 0 else ca
+        va = spans[min(max(0, vs.start), n - 1)][0] if vs else ca
+        ve = spans[min(max(0, vs.end - 1), n - 1)][1] if vs and vs.end > 0 else va
+        val = orig[va:ve].strip(" ,:;-।") or it.value
+        out.append(it.model_copy(update={
+            "value": val,
+            "evidence": Evidence(quote=orig[ca:ce], start=ca, end=ce),
+            "value_span": Span(start=va, end=ve),
+        }))
+    return out
+
+
+def _remap_vague(orig: str, vague: list[VagueTerm], spans: list[tuple[int, int]]) -> list[VagueTerm]:
+    if not spans:
+        return vague
+    n = len(spans)
+    return [
+        v.model_copy(update={
+            "term": orig[spans[min(max(0, v.start), n - 1)][0]:spans[min(max(0, v.end - 1), n - 1)][1]],
+            "start": spans[min(max(0, v.start), n - 1)][0],
+            "end": spans[min(max(0, v.end - 1), n - 1)][1],
+        })
+        for v in vague
+    ]
+
+
+def _extract_raw(text: str) -> tuple[list[Item], list[VagueTerm], list[str]]:
     b = _Builder(text)
     warnings: list[str] = []
     quarantined = 0
@@ -269,7 +312,7 @@ def _budget(b: _Builder, c: Clause) -> None:
     bw = L.BUDGET_WORD.search(c.text)
     if not found and bw:
         m = L.BARE_AMOUNT.search(c.text, bw.end())
-        if m and re.search(r"\d{3,}|\dk\b|lakh|thousand", m.group(0), re.I):
+        if m and re.search(r"\d{3,}|\dk\b|lakh|thousand|hazar|hazaar|hajar", m.group(0), re.I):
             b.add("budget", c, c.start + m.start(), c.start + m.end())
             return
         if not any(g.slot == "budget" and g.pattern.search(c.text) for g in L.VAGUE) and not L.DISCUSS.search(c.text):

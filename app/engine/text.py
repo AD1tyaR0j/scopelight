@@ -80,7 +80,7 @@ def _norm_pos(idx: list[int], orig_pos: int) -> int:
 # Clause boundaries: sentence punctuation, newlines, semicolons, " but ".
 _BOUNDARY = re.compile(
     r"(?:(?<!\brs)(?<!approx)(?<!e\.g)(?<!i\.e)(?<!\bno)(?<!\bvs)(?<!\bmr)(?<!\bms)(?<!\bdr)"
-    r"[.!?]+(?=\s|$)|[;\n\r]+|\s+but\s+)",
+    r"[।.!?]+(?=\s|$)|[;\n\r]+|\s+but\s+)",
     re.I,
 )
 _BULLET = re.compile(r"^\s*(?:[-*•●>]+|\d{1,2}[.)])\s+")
