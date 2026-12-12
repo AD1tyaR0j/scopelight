@@ -10,9 +10,9 @@ import re
 import zipfile
 from datetime import datetime
 
-from . import llm, pipeline
+from . import hinglish, llm, pipeline
 from .lexicon import SLOT_BY_KEY
-from .models import ChatMessage, ChatResponse, Item, Status, Superseded
+from .models import ChatMessage, ChatResponse, DocPage, DocumentResponse, Item, Status, Superseded
 
 # Android: "12/03/24, 10:15 pm - Name: text"   iOS: "[12/03/24, 10:15:32 PM] Name: text"
 _TIME = r"\d{1,2}:\d{2}(?::\d{2})?(?:\s?[apAP]\.?\s?[mM]\.?)?"
@@ -20,9 +20,9 @@ _DATE = r"\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}"
 LINE = re.compile(
     rf"^\[?(?P<date>{_DATE}),?\s+(?P<time>{_TIME})\]?\s*(?:-\s+)?(?P<who>[^:\n]{{1,60}}?):\s(?P<text>.*)$")
 SYSTEM_START = re.compile(rf"^\[?{_DATE},?\s+{_TIME}\]?\s*(?:-\s+)?")
-AUDIO_EXT = (".opus", ".ogg", ".m4a", ".mp3", ".aac", ".wav", ".amr")
+AUDIO_EXT = (".opus", ".ogg", ".m4a", ".mp3", ".aac", ".wav", ".amr", ".webm")
 ATTACHED = re.compile(
-    r"(?:<attached:\s*(?P<a>[^>]+)>|(?P<b>\S+\.(?:opus|ogg|m4a|mp3|aac|wav|amr|jpg|jpeg|png|webp|pdf|mp4))\s*\(file attached\))", re.I)
+    r"(?:<attached:\s*(?P<a>[^>]+?)>|(?P<b>[^\r\n<>]+?\.(?:opus|ogg|m4a|mp3|aac|wav|amr|webm|jpg|jpeg|png|webp|pdf|mp4))\s*\((?:file attached|फ़ाइल संलग्न[^)]*)\))", re.I)
 MEDIA_OMITTED = re.compile(r"^\s*(?:<media omitted>|(?:audio|image|video|sticker|gif|document) omitted|"
                            r"this message was deleted|you deleted this message|null)\s*$", re.I)
 SINGLE = {"deadline", "budget", "revisions", "project_type", "platform"}
@@ -31,7 +31,7 @@ MAX_AUDIO_BYTES = 8 * 1024 * 1024
 
 
 def _clean(s: str) -> str:
-    return s.replace("‎", "").replace("‏", "").replace(" ", " ").replace("\xa0", " ")
+    return re.sub(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", s).replace(" ", " ").replace("\xa0", " ")
 
 
 def to_iso(d: str, t: str) -> str | None:
@@ -74,14 +74,19 @@ def is_chat(text: str) -> bool:
     return sum(bool(LINE.match(l.strip())) for l in lines) >= 2
 
 
-def _transcribe(audio: bytes, name: str) -> str | None:
+def _transcribe_one(audio: bytes, name: str) -> tuple[str | None, str | None]:
     t = llm.transcriber()
     if t is None:
-        return None
+        return None, "missing_provider"
     try:
-        return t(audio, name).strip() or None
-    except llm.LLMError:
-        return None
+        heard = hinglish.romanize_voice(t(audio, name).strip())
+        return (heard or None), (None if heard else "empty transcript")
+    except llm.LLMError as e:
+        return None, str(e)
+
+
+def _transcribe(audio: bytes, name: str) -> str | None:
+    return _transcribe_one(audio, name)[0]
 
 
 def from_upload(filename: str, data: bytes) -> tuple[str, dict[str, bytes]]:
@@ -111,21 +116,26 @@ def review_chat(text: str, client: str | None = None, audio: dict[str, bytes] | 
     if not msgs:
         raise ValueError("No WhatsApp messages found. Export the chat from WhatsApp (More > Export chat) and upload the file.")
     audio = audio or {}
+    audio_lc = {k.lower(): v for k, v in audio.items()}
     voice_done = voice_skipped = 0
+    voice_errs: list[str] = []
     for m in msgs:
         a = ATTACHED.search(m["text"])
-        name = a and (a["a"] or a["b"]).strip()
+        name = a and _clean((a["a"] or a["b"])).strip()
         m["kind"] = "text"
         if name and name.lower().endswith(AUDIO_EXT):
             m["kind"] = "voice"
-            heard = None
-            if name in audio and voice_done < MAX_VOICE_NOTES:
-                heard = _transcribe(audio[name], name)
+            heard, err = None, None
+            raw_audio = audio.get(name) if name in audio else audio_lc.get(name.lower())
+            if raw_audio is not None and voice_done < MAX_VOICE_NOTES:
+                heard, err = _transcribe_one(raw_audio, name)
             if heard:
                 voice_done += 1
                 m["text"] = heard
             else:
                 voice_skipped += 1
+                if err and err != "missing_provider" and err not in voice_errs:
+                    voice_errs.append(err)
                 m["text"] = ""
         elif name or MEDIA_OMITTED.match(m["text"]):
             m["text"] = ""
@@ -134,10 +144,40 @@ def review_chat(text: str, client: str | None = None, audio: dict[str, bytes] | 
     if voice_done:
         notes.append(f"{voice_done} voice note(s) transcribed by AI. Check quotes from voice notes against the audio.")
     if voice_skipped:
-        notes.append(f"{voice_skipped} voice note(s) skipped" +
-                     ("" if llm.transcriber() else ": voice notes need an AI provider with speech-to-text (Groq or OpenAI)") +
-                     ("; export the chat 'with media' to include them" if not audio else ""))
+        if llm.transcriber() is None:
+            why = ": voice notes need an AI provider with speech-to-text (Groq, OpenAI, or Gemini)"
+        elif voice_errs:
+            why = f" ({'; '.join(voice_errs[:2])})"
+        elif not audio:
+            why = "; export the chat 'with media' to include them"
+        else:
+            why = ""
+        notes.append(f"{voice_skipped} voice note(s) skipped{why}")
     return review_messages(msgs, client=client, use_llm=use_llm, notes=notes)
+
+
+def review_voice(filename: str, data: bytes, *, use_llm: bool = False) -> DocumentResponse:
+    """Transcribe a standalone voice note (.opus/.ogg/.m4a/.mp3/.wav) in English/Hinglish and review it."""
+    name = filename.strip() or "voice.opus"
+    if not name.lower().endswith(AUDIO_EXT):
+        raise ValueError(f"Unsupported audio file. Try {', '.join(AUDIO_EXT)}.")
+    if not data or len(data) > MAX_AUDIO_BYTES:
+        raise ValueError("Voice note is empty or larger than 8 MB.")
+    t = llm.transcriber()
+    if t is None:
+        raise ValueError(
+            "Voice-note transcription needs an AI provider (Groq, OpenAI, or Gemini) configured on the server. "
+            "Set LLM_PROVIDER and LLM_API_KEY, or use the mic button in the composer for browser dictation."
+        )
+    heard = hinglish.romanize_voice(t(data, name).strip())
+    if not heard:
+        raise ValueError("Could not hear clear speech in that voice note.")
+    rev = pipeline.review(heard, use_llm=use_llm)
+    rev.warnings = ["Voice note transcribed by AI. Check quotes against the audio.", *rev.warnings]
+    return DocumentResponse(
+        review=rev, kind="voice", filename=name,
+        pages=[DocPage(n=1, label="Voice note", start=0, end=len(rev.original))], ocr=False,
+    )
 
 
 def review_messages(msgs: list[dict], client: str | None = None, use_llm: bool = False,
@@ -165,7 +205,8 @@ def review_messages(msgs: list[dict], client: str | None = None, use_llm: bool =
         pos += len(t) + 2
     joined = "\n\n".join(parts)
     if not joined:
-        raise ValueError(f"{client} sent no text messages")
+        hint = f" ({'; '.join(notes)})" if notes else ""
+        raise ValueError(f"{client} sent no text messages{hint}")
 
     items, vague, w, mode = pipeline._extract(joined, use_llm, None)
     warnings += w

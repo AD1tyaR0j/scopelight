@@ -302,10 +302,16 @@ class DocPage(BaseModel):
 
 class DocumentResponse(BaseModel):
     review: Review
-    kind: Literal["pdf", "docx", "image", "text"]
+    kind: Literal["pdf", "docx", "image", "text", "voice"]
     filename: str
     pages: list[DocPage]
     ocr: bool = False
+
+
+class VoiceRequest(BaseModel):
+    filename: str = Field("voice.opus", max_length=200)
+    data_b64: str = Field(..., max_length=UPLOAD_B64_MAX)
+    use_llm: bool = False
 
 
 class DocumentRequest(BaseModel):

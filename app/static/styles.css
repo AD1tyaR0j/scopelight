@@ -597,6 +597,7 @@ body.demo-on .app-foot { padding-bottom: 110px; }
 .req-wrap { position: relative; }
 .req-wrap #req { padding-right: 52px; }
 .mic { position: absolute; right: 10px; top: 22px; z-index: 1; background: var(--surface); }
+.mic-lang { font: inherit; font-size: .78rem; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); }
 .mic.listening { color: #fff; background: var(--miss-line); border-color: var(--miss-line); animation: micPulse 1.3s ease-out infinite; }
 @keyframes micPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--miss-line) 55%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
 

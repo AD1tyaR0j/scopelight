@@ -22,7 +22,8 @@ from .engine.evaluate import DATASETS, available, run_eval
 from .engine.models import (AgentRequest, AgentResponse, ChatRequest, ChatResponse, ConversationRequest, DocumentRequest,
                             DocumentResponse, SyncAuth, SyncRegister,
                             EstimateRequest, EstimateResponse, Proposal, ProposalRequest, Review, ReviewRequest,
-                            ScopeRequest, ScopeResponse, SealRequest, UpdateRequest, UpdateResponse, VerifyRequest)
+                            ScopeRequest, ScopeResponse, SealRequest, UpdateRequest, UpdateResponse, VerifyRequest,
+                            VoiceRequest)
 
 STATIC = Path(__file__).parent / "static"
 mimetypes.add_type("application/manifest+json", ".webmanifest")
@@ -150,6 +151,15 @@ def document_intake(req: DocumentRequest) -> DocumentResponse:
     try:
         return document.review_document(req.filename, _b64(req.data_b64), use_llm=req.use_llm)
     except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/voice-note", response_model=DocumentResponse)
+def voice_note_intake(req: VoiceRequest) -> DocumentResponse:
+    """Transcribe a standalone voice note (.opus/.ogg/.m4a/.mp3/.wav) in English or Hinglish and review it."""
+    try:
+        return chat.review_voice(req.filename, _b64(req.data_b64), use_llm=req.use_llm)
+    except (ValueError, llm.LLMError) as e:
         raise HTTPException(422, str(e)) from e
 
 

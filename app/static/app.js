@@ -21,7 +21,7 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.classList.remove("show"), 1800);
+  toast._t = setTimeout(() => t.classList.remove("show"), String(msg).length > 55 ? 4200 : 1800);
 }
 async function copy(text, what) {
   try {
@@ -38,7 +38,11 @@ async function api(path, body) {
     body: body ? JSON.stringify(body) : undefined });
   if (!r.ok) {
     let msg = `Request failed (${r.status})`;
-    try { const j = await r.json(); if (j.detail?.[0]?.msg) msg = j.detail[0].msg.replace(/^Value error, /, ""); } catch {}
+    try {
+      const j = await r.json();
+      if (typeof j.detail === "string") msg = j.detail;
+      else if (j.detail?.[0]?.msg) msg = j.detail[0].msg.replace(/^Value error, /, "");
+    } catch {}
     throw new Error(msg);
   }
   return r.json();

@@ -35,22 +35,29 @@ state.source = null;
 async function importFile(file, kind) {
   if (!file) return;
   if (file.size > MAX_FILE) { toast("That file is over 15 MB"); return; }
-  kind = kind || (/\.(zip)$/i.test(file.name) ? "chat" : /\.(pdf|docx|png|jpe?g|webp)$/i.test(file.name) ? "doc" : null);
+  kind = kind || (/\.(zip)$/i.test(file.name) ? "chat"
+    : /\.(opus|ogg|m4a|mp3|wav|aac|amr|webm)$/i.test(file.name) || (file.type || "").startsWith("audio/") ? "voice"
+    : /\.(pdf|docx|png|jpe?g|webp)$/i.test(file.name) ? "doc" : null);
   if (!kind) {  // a .txt: chat export or plain text?
     const head = await file.slice(0, 4000).text();
     kind = /^\[?\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4},?\s+\d{1,2}:\d{2}/m.test(head) ? "chat" : "doc";
   }
   const go = $("#go");
-  go.disabled = true; go.innerHTML = `<span class="spin" aria-hidden="true"></span> ${kind === "chat" ? "Reading chat…" : "Reading document…"}`;
+  go.disabled = true;
+  go.innerHTML = `<span class="spin" aria-hidden="true"></span> ${kind === "chat" ? "Reading chat…" : kind === "voice" ? "Transcribing voice…" : "Reading document…"}`;
   try {
     const data_b64 = await fileToB64(file);
     const use_llm = $("#use-llm").checked;
     const r = kind === "chat"
       ? await api("/api/chat-import", { filename: file.name, data_b64, use_llm })
-      : await api("/api/document", { filename: file.name, data_b64, use_llm });
-    state.source = { kind, file: { name: file.name, data_b64 }, data: r };
+      : kind === "voice"
+        ? await api("/api/voice-note", { filename: file.name, data_b64, use_llm })
+        : await api("/api/document", { filename: file.name, data_b64, use_llm });
+    state.source = { kind: kind === "chat" ? "chat" : "doc", file: { name: file.name, data_b64 }, data: r };
     showImported(r.review);
-    toast(kind === "chat" ? `Chat imported: ${r.client}'s messages reviewed` : `${file.name} reviewed`);
+    toast(kind === "chat" ? `Chat imported: ${r.client}'s messages reviewed`
+      : kind === "voice" ? `${file.name} transcribed & reviewed`
+      : `${file.name} reviewed`);
   } catch (e) { toast(e.message); }
   finally { go.disabled = false; go.textContent = "Review request"; }
 }
@@ -67,6 +74,7 @@ function showImported(review) {
 
 $("#imp-chat").addEventListener("change", (e) => { importFile(e.target.files[0], "chat"); e.target.value = ""; });
 $("#imp-doc").addEventListener("change", (e) => { importFile(e.target.files[0], null); e.target.value = ""; });
+$("#imp-voice")?.addEventListener("change", (e) => { importFile(e.target.files[0], "voice"); e.target.value = ""; });
 const composer = document.querySelector(".composer");
 ["dragenter", "dragover"].forEach((t) => composer.addEventListener(t, (e) => {
   if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); composer.classList.add("dropping"); } }));
@@ -144,13 +152,16 @@ function decorateChat(r, d) {
 }
 
 function decorateDoc(r, d) {
-  $("#orig-h").textContent = d.kind === "image" ? "Screenshot text" : "Document";
+  $("#orig-h").textContent = d.kind === "image" ? "Screenshot text" : d.kind === "voice" ? "Voice note transcript" : "Document";
   const pageOf = (it) => { const s = it.evidence ? it.evidence.start : it.value_span?.start;
     return d.pages.find((p) => s >= p.start && s <= p.end + 1); };
   $("#source").hidden = false;
+  const sub = d.kind === "voice"
+    ? "VOICE NOTE · transcribed by AI (check quotes against the audio)"
+    : `${d.kind.toUpperCase()} · ${d.pages.length} ${d.kind === "docx" ? "section" : d.kind === "pdf" ? "page" : "part"}${d.pages.length > 1 ? "s" : ""}${d.ocr ? " · text read by AI (check it)" : ""}`;
   $("#source").innerHTML = `
-    <div class="src-top"><span class="src-ic" aria-hidden="true">${d.kind === "image" ? "🖼️" : "📄"}</span>
-      <div><b>${esc(d.filename)}</b><p class="small muted">${d.kind.toUpperCase()} · ${d.pages.length} ${d.kind === "docx" ? "section" : d.kind === "pdf" ? "page" : "part"}${d.pages.length > 1 ? "s" : ""}${d.ocr ? " · text read by AI (check it)" : ""}</p></div></div>
+    <div class="src-top"><span class="src-ic" aria-hidden="true">${d.kind === "image" ? "🖼️" : d.kind === "voice" ? "🎤" : "📄"}</span>
+      <div><b>${esc(d.filename)}</b><p class="small muted">${sub}</p></div></div>
     ${d.pages.length > 1 ? `<div class="src-pages" role="group" aria-label="Jump to page">${d.pages.map((p) => {
       const n = r.items.filter((i) => pageOf(i)?.n === p.n).length;
       return `<button type="button" class="chip" data-page="${p.n}">${esc(p.label)}${n ? ` <b>${n}</b>` : ""}</button>`; }).join("")}</div>` : ""}`;

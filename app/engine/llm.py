@@ -10,6 +10,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from . import hinglish
 from .lexicon import SLOTS
 
 
@@ -134,7 +135,17 @@ def extract(text: str, client: Completer) -> list[Any]:
 
 
 # ---- speech-to-text (voice notes) and OCR (screenshots), OpenAI-compatible endpoints --------------
-SPEECH_MODELS = {"groq": "whisper-large-v3-turbo", "openai": "whisper-1"}
+SPEECH_MODELS = {"groq": "whisper-large-v3-turbo", "openai": "whisper-1", "gemini": "gemini-2.5-flash"}
+AUDIO_MIME = {
+    ".opus": "audio/ogg", ".ogg": "audio/ogg", ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg", ".wav": "audio/wav", ".aac": "audio/aac",
+    ".amr": "audio/amr", ".webm": "audio/webm",
+}
+HINGLISH_SPEECH_PROMPT = (
+    "Transcribe accurately in Hinglish using Roman/Latin script (keep Hindi words romanized, do not translate). "
+    "Use digits for budgets/counts. Example: Ek modern website chahiye, online booking aur contact form chahiye, "
+    "budget Rs. 35,000 hazar ke aas paas, shayad blog bhi, launch agle hafte, login nahi chahiye."
+)
 VISION_MODELS = {"groq": "qwen/qwen3.8-27b", "openai": "gpt-4o-mini", "gemini": "gemini-2.5-flash",
                  "openrouter": "google/gemini-2.5-flash"}
 OCR_PROMPT = ("Transcribe ALL text in this image exactly as written, in reading order, one line per line. "
@@ -156,20 +167,29 @@ def _retry_after(r: httpx.Response) -> float:
         return 3.0
 
 
+def _audio_mime(name: str) -> str:
+    ext = ("." + name.lower().rsplit(".", 1)[-1]) if "." in name else ""
+    return AUDIO_MIME.get(ext, "audio/ogg")
+
+
 def transcriber():
     """Return fn(audio_bytes, filename) -> text, or None when no speech model is available."""
     kb = _key_and_base()
     model = os.getenv("LLM_SPEECH_MODEL", "").strip() or (SPEECH_MODELS.get(kb[2]) if kb else None)
     if not kb or not model:
         return None
-    key, base, _ = kb
+    key, base, provider = kb
+    prompt = os.getenv("LLM_SPEECH_PROMPT", "").strip() or HINGLISH_SPEECH_PROMPT
 
     def run(audio: bytes, name: str) -> str:
+        mime = _audio_mime(name)
+        if provider == "gemini" and not os.getenv("LLM_SPEECH_MODEL", "").strip():
+            return _transcribe_gemini(base, key, model, audio, mime, prompt)
         for attempt in range(2):  # free tiers rate-limit: wait briefly and retry once
             try:
                 r = httpx.post(f"{base.rstrip('/')}/audio/transcriptions", headers={"Authorization": f"Bearer {key}"},
-                               data={"model": model, "response_format": "json", "temperature": "0"},
-                               files={"file": (name, audio, "application/octet-stream")}, timeout=60)
+                               data={"model": model, "response_format": "json", "temperature": "0", "prompt": prompt},
+                               files={"file": (name, audio, mime)}, timeout=60)
             except httpx.HTTPError as e:
                 raise LLMError(f"speech-to-text failed: {type(e).__name__}") from e
             if r.status_code != 429 or attempt:
@@ -178,10 +198,38 @@ def transcriber():
         if r.status_code != 200:
             raise LLMError(f"speech-to-text returned HTTP {r.status_code}")
         try:
-            return str(r.json().get("text", ""))
+            return hinglish.romanize_voice(str(r.json().get("text", "")))
         except ValueError as e:
             raise LLMError("unexpected speech-to-text response") from e
     return run
+
+
+def _transcribe_gemini(base: str, key: str, model: str, audio: bytes, mime: str, prompt: str) -> str:
+    root = base.rstrip("/").removesuffix("/openai")
+    url = f"{root}/models/{model}:generateContent"
+    payload = {
+        "contents": [{"parts": [
+            {"text": f"{prompt}\nReturn ONLY the transcribed text from the audio, with no preamble or notes."},
+            {"inline_data": {"mime_type": mime, "data": base64.b64encode(audio).decode()}},
+        ]}],
+        "generationConfig": {"temperature": 0},
+    }
+    for attempt in range(2):
+        try:
+            r = httpx.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=60)
+        except httpx.HTTPError as e:
+            raise LLMError(f"speech-to-text failed: {type(e).__name__}") from e
+        if r.status_code != 429 or attempt:
+            break
+        time.sleep(_retry_after(r))
+    if r.status_code != 200:
+        raise LLMError(f"speech-to-text returned HTTP {r.status_code}")
+    try:
+        parts = r.json()["candidates"][0]["content"]["parts"]
+        text = " ".join(str(p.get("text", "")).strip() for p in parts if isinstance(p, dict)).strip()
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        raise LLMError("unexpected speech-to-text response") from e
+    return hinglish.romanize_voice(text)
 
 
 def ocr_available() -> bool:
