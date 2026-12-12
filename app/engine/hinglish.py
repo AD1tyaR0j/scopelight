@@ -153,6 +153,20 @@ _VOCAB: dict[str, str] = {
     "पास": "paas", "दोनों": "dono", "कुछ": "kuch", "सब": "sab", "बहुत": "bahut", "थोड़ा": "thoda", "ज्यादा": "zyada", "ज़्यादा": "zyada",
     "क्या": "kya", "कब": "kab", "कैसे": "kaise", "क्यों": "kyon", "क्योंकि": "kyonki", "सिर्फ": "sirf", "सिर्फ़": "sirf",
     "सोच": "soch", "रहे": "rahe", "रहा": "raha", "रही": "rahi", "हूं": "hoon", "हूँ": "hoon", "देखते": "dekhte",
+    "भाई": "bhai", "यार": "yaar", "ये": "ye", "वो": "wo", "इसकी": "iski", "इसमें": "isme", "उसमें": "usme",
+    "नया": "naya", "नई": "nai", "नए": "naye", "वाला": "wala", "वाली": "wali", "वाले": "wale",
+    "जैसा": "jaisa", "जैसी": "jaisi", "शुरू": "shuru", "तारीख": "tareekh", "फेसबुक": "facebook",
+    "प्राइस": "price", "कॉस्ट": "cost", "होगा": "hoga", "होगी": "hogi", "जाएगा": "jayega", "जाएगी": "jayegi",
+    "करके": "karke", "करवा": "karwa", "करवानी": "karwani", "लगाना": "lagana", "डालना": "daalna",
+    "चाहूंगा": "chahunga", "चाहूंगी": "chahungi",
+    # English function words transcribed phonetically in Devanagari by Chrome hi-IN
+    "आई": "I", "आइ": "I", "वी": "we", "यू": "you", "ए": "a", "एन": "an", "द": "the",
+    "नीड": "need", "वांट": "want", "वॉन्ट": "want", "वुड": "would", "लाइक": "like", "हैव": "have",
+    "फॉर": "for", "फ़ॉर": "for", "विद": "with", "अबाउट": "about", "एंड": "and", "इन": "in", "ऑन": "on",
+    "माई": "my", "माय": "my", "अवर": "our", "योर": "your", "दिस": "this", "दैट": "that",
+    "इज़": "is", "इज": "is", "आर": "are", "कैन": "can", "विल": "will", "बिल्ड": "build", "मेक": "make",
+    "क्रिएट": "create", "डॉलर": "dollar", "डॉलर्स": "dollars", "प्लीज": "please", "प्लीज़": "please",
+    "हैलो": "hello", "हाय": "hi", "थैंक्स": "thanks", "ग्रे": "gray", "कलर": "color",
 }
 
 # When "दो" follows these Hindi verbs ("हटा दो", "छोड़ दो", "बता दो"), it is the auxiliary verb "do", not the number 2.
@@ -315,3 +329,39 @@ def romanize_voice(text: str) -> str:
         return text
     latin, _ = to_latin_with_map(text)
     return re.sub(r"\s{2,}", " ", latin).strip()
+
+
+_HINGLISH_HINT_RE = re.compile(
+    r"\b(?:mujhe|muje|mujay|humein|humara|hamara|mera|meri|apna|apne|apni|chahiye|chahie|chaiye|chaya|chahte|"
+    r"banwani|banwana|banani|banana|karwana|karna|karo|karenge|karunga|hai|hain|hoon|aur|bhi|ya|"
+    r"hazar|hazaar|hajar|hajaar|rupaye|rupay|shayad|nahi|mat|agle|hafte|mahine|din|kal|parso|"
+    r"jaldi|sasta|accha|acha|thik|theek|bilkul|abhi|baad|dekh|batao|bhej|kuch|thoda|"
+    r"zyada|kitna|kitne|bhai|yaar|wala|wale|wali|liye|saath|aas\s+paas|lagbhag|kareeb|humko|apko|aapko)\b",
+    re.I,
+)
+_EN_GRAMMAR_RE = re.compile(
+    r"\b(?:i|we|you|they|my|our|your|this|that|with|for|from|need|want|would|like|build|make|create|have|has|will|can|the|a|an|is|are|please)\b",
+    re.I,
+)
+_EN_US_HINT_RE = re.compile(
+    r"\$\s*\d|\busd\b|\bdollars?\b|\b(?:color|colors|customize|customized|favorite|catalog|center|program|canceled|gray)\b",
+    re.I,
+)
+_EN_IN_HINT_RE = re.compile(
+    r"₹|\b(?:rs\.?|inr|rupees|lakh|lakhs|crore|crores|kindly|revert|prepone|pincode|upi|razorpay|paytm|gst)\b",
+    re.I,
+)
+
+
+def detect_voice_mode(text: str, *, raw_hint: str | None = None) -> tuple[str, str]:
+    """Infer whether dictated/transcribed speech is Hinglish, English (IN), or English (US)."""
+    if _HINGLISH_HINT_RE.search(text):
+        return "hinglish", "Hinglish (Hi + En)"
+    en_hits = len(_EN_GRAMMAR_RE.findall(text))
+    if _EN_US_HINT_RE.search(text) and not _EN_IN_HINT_RE.search(text):
+        return "en-US", "English (US)"
+    if _EN_IN_HINT_RE.search(text) or en_hits >= 2:
+        return "en-IN", "English (IN)"
+    if (raw_hint and has_devanagari(raw_hint)) or has_devanagari(text):
+        return "hinglish", "Hinglish (Hi + En)"
+    return "en-IN", "English (IN)"

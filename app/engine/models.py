@@ -317,11 +317,13 @@ class VoiceRequest(BaseModel):
 class TranscribeRequest(BaseModel):
     filename: str = Field("voice.webm", max_length=200)
     data_b64: str = Field(..., max_length=UPLOAD_B64_MAX)
-    mode: Literal["hinglish", "english"] = "hinglish"
+    mode: Literal["auto", "hinglish", "english"] = "auto"
 
 
 class TranscribeResponse(BaseModel):
     text: str
+    detected_mode: Literal["hinglish", "en-IN", "en-US"] = "en-IN"
+    detected_label: str = "English (IN)"
 
 
 class DocumentRequest(BaseModel):

@@ -249,6 +249,41 @@ def test_transcribe_endpoint_hinglish_and_english(monkeypatch):
     assert seen[1]["language"] == "en"
 
 
+def test_transcribe_auto_detects_hinglish_en_in_and_en_us(monkeypatch):
+    import httpx
+    b64 = base64.b64encode(b"webm-audio").decode()
+    samples = [
+        "हमें एक वेबसाइट चाहिए, बजट 35 हजार रुपये",
+        "Need a website for Rs. 45,000 via Razorpay",
+        "आई नीड ए वेबसाइट फॉर माई स्टूडियो",
+        "Build a Shopify store with a gray color theme and $900 budget",
+    ]
+    seen_prompts = []
+
+    def fake_post(url, *, headers=None, data=None, files=None, timeout=None, **kw):
+        assert "language" not in data
+        seen_prompts.append(data["prompt"])
+        return httpx.Response(200, json={"text": samples[len(seen_prompts) - 1]})
+
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.delenv("LLM_SPEECH_MODEL", raising=False)
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    r1 = client.post("/api/transcribe", json={"filename": "voice.webm", "data_b64": b64})
+    assert r1.status_code == 200 and r1.json()["detected_mode"] == "hinglish" and "website chahiye" in r1.json()["text"]
+
+    r2 = client.post("/api/transcribe", json={"filename": "voice.webm", "data_b64": b64, "mode": "auto"})
+    assert r2.status_code == 200 and r2.json()["detected_mode"] == "en-IN"
+
+    r3 = client.post("/api/transcribe", json={"filename": "voice.webm", "data_b64": b64, "mode": "auto"})
+    assert r3.status_code == 200 and r3.json()["detected_mode"] == "en-IN" and "I need a website" in r3.json()["text"]
+
+    r4 = client.post("/api/transcribe", json={"filename": "voice.webm", "data_b64": b64, "mode": "auto"})
+    assert r4.status_code == 200 and r4.json()["detected_mode"] == "en-US"
+    assert all("Auto-detect" in p for p in seen_prompts)
+
+
 def test_devanagari_mic_variants_and_verb_do():
     from app.engine import hinglish, pipeline
     assert "hata do" in hinglish.romanize_voice("लॉगिन हटा दो")

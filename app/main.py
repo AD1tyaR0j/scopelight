@@ -165,7 +165,7 @@ def voice_note_intake(req: VoiceRequest) -> DocumentResponse:
 
 @app.post("/api/transcribe", response_model=TranscribeResponse)
 def transcribe_audio(req: TranscribeRequest) -> TranscribeResponse:
-    """Transcribe recorded microphone audio in Hinglish or English."""
+    """Transcribe recorded microphone audio, auto-detecting Hinglish or English."""
     t = llm.transcriber()
     if t is None:
         raise HTTPException(
@@ -176,14 +176,22 @@ def transcribe_audio(req: TranscribeRequest) -> TranscribeResponse:
     if not raw or len(raw) > chat.MAX_AUDIO_BYTES:
         raise HTTPException(422, "Audio recording is empty or larger than 8 MB.")
     try:
-        lang = "en" if req.mode == "english" else None
+        lang = "en" if req.mode == "english" else ("auto" if req.mode == "auto" else None)
         try:
-            heard = t(raw, req.filename, language=lang).strip()
+            raw_heard = t(raw, req.filename, language=lang).strip()
         except TypeError:
-            heard = t(raw, req.filename).strip()
+            raw_heard = t(raw, req.filename).strip()
     except llm.LLMError as e:
         raise HTTPException(502, str(e)) from e
-    return TranscribeResponse(text=hinglish.romanize_voice(heard))
+    romanized = hinglish.romanize_voice(raw_heard)
+    if req.mode == "hinglish":
+        det_mode, det_label = "hinglish", "Hinglish (Hi + En)"
+    elif req.mode == "english":
+        m, _ = hinglish.detect_voice_mode(romanized)
+        det_mode, det_label = ("en-US", "English (US)") if m == "en-US" else ("en-IN", "English (IN)")
+    else:
+        det_mode, det_label = hinglish.detect_voice_mode(romanized, raw_hint=raw_heard)
+    return TranscribeResponse(text=romanized, detected_mode=det_mode, detected_label=det_label)
 
 
 @app.post("/api/proposal", response_model=Proposal)

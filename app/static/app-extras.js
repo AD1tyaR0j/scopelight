@@ -298,6 +298,19 @@ renderHist();
     "पास": "paas", "दोनों": "dono", "कुछ": "kuch", "सब": "sab", "बहुत": "bahut", "थोड़ा": "thoda", "ज्यादा": "zyada", "ज़्यादा": "zyada",
     "क्या": "kya", "कब": "kab", "कैसे": "kaise", "क्यों": "kyon", "क्योंकि": "kyonki", "सिर्फ": "sirf", "सिर्फ़": "sirf",
     "सोच": "soch", "रहे": "rahe", "रहा": "raha", "रही": "rahi", "हूं": "hoon", "हूँ": "hoon", "देखते": "dekhte",
+    "भाई": "bhai", "यार": "yaar", "ये": "ye", "वो": "wo", "इसकी": "iski", "इसमें": "isme", "उसमें": "usme",
+    "नया": "naya", "नई": "nai", "नए": "naye", "वाला": "wala", "वाली": "wali", "वाले": "wale",
+    "जैसा": "jaisa", "जैसी": "jaisi", "शुरू": "shuru", "तारीख": "tareekh", "फेसबुक": "facebook",
+    "प्राइस": "price", "कॉस्ट": "cost", "होगा": "hoga", "होगी": "hogi", "जाएगा": "jayega", "जाएगी": "jayegi",
+    "करके": "karke", "करवा": "karwa", "करवानी": "karwani", "लगाना": "lagana", "डालना": "daalna",
+    "चाहूंगा": "chahunga", "चाहूंगी": "chahungi",
+    "आई": "I", "आइ": "I", "वी": "we", "यू": "you", "ए": "a", "एन": "an", "द": "the",
+    "नीड": "need", "वांट": "want", "वॉन्ट": "want", "वुड": "would", "लाइक": "like", "हैव": "have",
+    "फॉर": "for", "फ़ॉर": "for", "विद": "with", "अबाउट": "about", "एंड": "and", "इन": "in", "ऑन": "on",
+    "माई": "my", "माय": "my", "अवर": "our", "योर": "your", "दिस": "this", "दैट": "that",
+    "इज़": "is", "इज": "is", "आर": "are", "कैन": "can", "विल": "will", "बिल्ड": "build", "मेक": "make",
+    "क्रिएट": "create", "डॉलर": "dollar", "डॉलर्स": "dollars", "प्लीज": "please", "प्लीज़": "please",
+    "हैलो": "hello", "हाय": "hi", "थैंक्स": "thanks", "ग्रे": "gray",
   };
   const DEV_VOWELS = { "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo", "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o" };
   const DEV_MATRAS = { "ा": "a", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ं": "n", "ँ": "n", "ः": "h", "्": "" };
@@ -379,11 +392,40 @@ renderHist();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mic = $("#mic"), langSel = $("#mic-lang");
   const MODES = {
+    auto: { srLang: "en-IN", apiMode: "auto", label: "Auto (detect voice)" },
     hinglish: { srLang: "hi-IN", apiMode: "hinglish", label: "Hinglish (Hi + En)" },
     "en-IN": { srLang: "en-IN", apiMode: "english", label: "English (IN)" },
     "en-US": { srLang: "en-US", apiMode: "english", label: "English (US)" },
   };
+  const HINGLISH_HINT_RE = /\b(?:mujhe|muje|mujay|humein|humara|hamara|mera|meri|apna|apne|apni|chahiye|chahie|chaiye|chaya|chahte|banwani|banwana|banani|banana|karwana|karna|karo|karenge|karunga|hai|hain|hoon|aur|bhi|ya|hazar|hazaar|hajar|hajaar|rupaye|rupay|shayad|nahi|mat|agle|hafte|mahine|din|kal|parso|jaldi|sasta|accha|acha|thik|theek|bilkul|abhi|baad|dekh|batao|bhej|kuch|thoda|zyada|kitna|kitne|bhai|yaar|wala|wale|wali|liye|saath|aas\s+paas|lagbhag|kareeb|humko|apko|aapko)\b/i;
+  const EN_GRAMMAR_RE = /\b(?:i|we|you|they|my|our|your|this|that|with|for|from|need|want|would|like|build|make|create|have|has|will|can|the|a|an|is|are|please)\b/gi;
+  const EN_US_HINT_RE = /\$\s*\d|\busd\b|\bdollars?\b|\b(?:color|colors|customize|customized|favorite|catalog|center|program|canceled|gray)\b/i;
+  const EN_IN_HINT_RE = /₹|\b(?:rs\.?|inr|rupees|lakh|lakhs|crore|crores|kindly|revert|prepone|pincode|upi|razorpay|paytm|gst)\b/i;
   const canRecord = () => Boolean(state.voiceNotesAvailable && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined");
+
+  // Start Auto on Chrome's bilingual hi-IN model so Hindi + Hinglish + Indian English loanwords all transcribe from word 1;
+  // automatically switch to en-US / en-IN when fluent English is spoken, or back to hi-IN for Hinglish.
+  let activeAuto = "hinglish", lastSwitchAt = 0, restarting = false, stopRequested = false;
+
+  function detectVoiceMode(raw, norm, fallback = activeAuto) {
+    if (HINGLISH_HINT_RE.test(norm)) return "hinglish";
+    const enHits = (norm.match(EN_GRAMMAR_RE) || []).length;
+    if (EN_US_HINT_RE.test(norm) && !EN_IN_HINT_RE.test(norm)) return "en-US";
+    if (EN_IN_HINT_RE.test(norm) || enHits >= 2) return "en-IN";
+    if (DEV_RE.test(raw)) return "hinglish";
+    return fallback;
+  }
+
+  function updateAutoLabel(detectedKey) {
+    const autoOpt = langSel?.querySelector('option[value="auto"]');
+    if (!autoOpt) return;
+    if (!detectedKey || detectedKey === "auto" || !MODES[detectedKey]) {
+      autoOpt.textContent = "Mic: Auto (detect voice)";
+      return;
+    }
+    autoOpt.textContent = `Mic: Auto · ${MODES[detectedKey].label}`;
+    mic.title = `Auto-detected: ${MODES[detectedKey].label}`;
+  }
 
   function syncMicVisibility() {
     const show = Boolean(SR || canRecord());
@@ -396,10 +438,12 @@ renderHist();
   if (langSel) {
     try {
       const saved = localStorage.getItem("scopelight-mic-lang");
-      if (saved === "hi-IN") langSel.value = "hinglish";
-      else if (saved && MODES[saved]) langSel.value = saved;
+      if (saved && MODES[saved]) langSel.value = saved;
     } catch {}
-    langSel.addEventListener("change", () => { try { localStorage.setItem("scopelight-mic-lang", langSel.value); } catch {} });
+    langSel.addEventListener("change", () => {
+      try { localStorage.setItem("scopelight-mic-lang", langSel.value); } catch {}
+      if (langSel.value !== "auto") updateAutoLabel(null);
+    });
   }
 
   let rec = null, mediaRec = null, mediaStream = null, speechNetFailed = false, base = "";
@@ -416,8 +460,8 @@ renderHist();
   };
 
   async function startRecorder() {
-    const modeKey = langSel?.value || "hinglish";
-    const modeCfg = MODES[modeKey] || MODES.hinglish;
+    const modeKey = langSel?.value || "auto";
+    const modeCfg = MODES[modeKey] || MODES.auto;
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
@@ -436,7 +480,7 @@ renderHist();
       mediaStream = null; mediaRec = null; setListening(false);
       const blob = new Blob(chunks, { type: mime || "audio/webm" });
       if (!blob.size) { toast("No audio recorded"); return; }
-      toast(`Transcribing (${modeCfg.label})…`);
+      toast(modeKey === "auto" ? "Detecting voice & transcribing…" : `Transcribing (${modeCfg.label})…`);
       try {
         const data_b64 = await new Promise((res, rej) => {
           const fr = new FileReader();
@@ -445,66 +489,128 @@ renderHist();
           fr.readAsDataURL(blob);
         });
         const out = await api("/api/transcribe", { filename: `voice.${ext}`, data_b64, mode: modeCfg.apiMode });
-        const txt = modeCfg.apiMode === "hinglish" ? devanagariToHinglish(out.text || "") : (out.text || "");
-        if (txt.trim()) { appendDictation(txt); toast("Voice added"); }
-        else toast("No speech detected in recording");
+        if (modeKey === "auto" && out.detected_mode) {
+          activeAuto = out.detected_mode;
+          updateAutoLabel(out.detected_mode);
+        }
+        const txt = (out.detected_mode === "hinglish" || modeCfg.apiMode === "hinglish")
+          ? devanagariToHinglish(out.text || "") : (out.text || "");
+        if (txt.trim()) {
+          appendDictation(txt);
+          toast(modeKey === "auto" && out.detected_label ? `Added (${out.detected_label})` : "Voice added");
+        } else toast("No speech detected in recording");
       } catch (err) {
         toast(err.message || "Voice transcription failed");
       }
     };
     mediaRec.start();
     setListening(true);
-    toast(`Recording (${modeCfg.label})… click mic again to transcribe`);
+    toast(modeKey === "auto" ? "Recording (Auto-detect)… click mic to transcribe" : `Recording (${modeCfg.label})… click mic again to transcribe`);
   }
 
   function startSpeech() {
-    const modeKey = langSel?.value || "hinglish";
-    const modeCfg = MODES[modeKey] || MODES.hinglish;
+    const modeKey = langSel?.value || "auto";
+    const effectiveKey = modeKey === "auto" ? activeAuto : modeKey;
+    const modeCfg = MODES[effectiveKey] || MODES["en-IN"];
+    stopRequested = false;
+    restarting = false;
     rec = new SR();
     rec.continuous = true; rec.interimResults = true; rec.lang = modeCfg.srLang;
     base = req.value;
+    let lastCheckedIdx = 0;
     rec.onresult = (e) => {
+      if (restarting || stopRequested) return;
       let finalText = "", interim = "";
+      let newlyFinalRaw = "", newlyFinalNorm = "", lowConfHindi = false;
       for (let i = 0; i < e.results.length; i++) {
-        const raw = e.results[i][0].transcript;
-        const txt = (modeCfg.apiMode === "hinglish" ? devanagariToHinglish(raw) : raw).trim();
+        const alt = e.results[i][0];
+        const raw = alt.transcript;
+        const txt = (effectiveKey === "hinglish" || modeKey === "auto" ? devanagariToHinglish(raw) : raw).trim();
         if (!txt) continue;
-        if (e.results[i].isFinal) finalText += txt + " ";
-        else interim += (interim ? " " : "") + txt;
+        if (e.results[i].isFinal) {
+          finalText += txt + " ";
+          if (i >= lastCheckedIdx) {
+            lastCheckedIdx = i + 1;
+            newlyFinalRaw += " " + raw;
+            newlyFinalNorm += " " + txt;
+            if (typeof alt.confidence === "number" && alt.confidence > 0 && alt.confidence < 0.58 && txt.split(/\s+/).length >= 2) {
+              lowConfHindi = true;
+            }
+          }
+        } else {
+          interim += (interim ? " " : "") + txt;
+        }
       }
       req.value = (base && !/\s$/.test(base) ? base + " " : base) + finalText + interim;
       updateCount();
+
+      if (modeKey === "auto" && newlyFinalNorm.trim()) {
+        let nextMode = detectVoiceMode(newlyFinalRaw, newlyFinalNorm, activeAuto);
+        if (lowConfHindi && activeAuto !== "hinglish" && nextMode === activeAuto && !EN_IN_HINT_RE.test(newlyFinalNorm) && !EN_US_HINT_RE.test(newlyFinalNorm)) {
+          nextMode = "hinglish";
+        }
+        updateAutoLabel(nextMode);
+        if (nextMode !== activeAuto) {
+          const nextSrLang = MODES[nextMode].srLang;
+          if (nextSrLang === modeCfg.srLang) {
+            activeAuto = nextMode;
+          } else if (Date.now() - lastSwitchAt > 1200 && !stopRequested) {
+            activeAuto = nextMode;
+            lastSwitchAt = Date.now();
+            restarting = true;
+            base = (base && !/\s$/.test(base) ? base + " " : base) + finalText;
+            req.value = base;
+            updateCount();
+            toast(`Detected ${MODES[nextMode].label}`);
+            try { rec.stop(); } catch {}
+          }
+        }
+      }
     };
     rec.onerror = (e) => {
       if (e.error === "not-allowed") {
         toast("Microphone permission was denied");
       } else if (e.error === "no-speech") {
-        toast("No speech detected — try speaking closer to the mic");
-      } else if (e.error === "language-not-supported" && modeKey === "hinglish") {
+        if (!restarting) toast("No speech detected — try speaking closer to the mic");
+      } else if (e.error === "language-not-supported" && effectiveKey === "hinglish") {
         if (canRecord()) {
-          rec = null; setListening(false);
+          restarting = false; rec = null; setListening(false);
           startRecorder();
         } else {
-          if (langSel) langSel.value = "en-IN";
+          activeAuto = "en-IN";
+          if (langSel && modeKey !== "auto") langSel.value = "en-IN";
+          updateAutoLabel(modeKey === "auto" ? "en-IN" : null);
           toast("Hinglish browser dictation isn't supported here; switched to English (IN)");
         }
       } else if (e.error === "network" || e.error === "service-not-allowed") {
         speechNetFailed = true;
         if (canRecord()) {
-          rec = null; setListening(false);
+          restarting = false; rec = null; setListening(false);
           startRecorder();
         } else {
           toast("Browser speech service is unavailable here. Upload a Voice note or configure an AI key for mic transcription.");
         }
-      } else {
+      } else if (!restarting) {
         toast("Voice input stopped");
       }
     };
-    rec.onend = () => { rec = null; setListening(false); };
+    rec.onend = () => {
+      if (restarting && !stopRequested) {
+        restarting = false;
+        rec = null;
+        startSpeech();
+        return;
+      }
+      rec = null; setListening(false);
+    };
     try {
       rec.start();
       setListening(true);
-      toast(`Listening (${modeCfg.label})… click mic to stop`);
+      if (modeKey === "auto") {
+        toast(`Listening (Auto · ${modeCfg.label})… click mic to stop`);
+      } else {
+        toast(`Listening (${modeCfg.label})… click mic to stop`);
+      }
     } catch {
       rec = null;
       if (canRecord()) startRecorder();
@@ -514,7 +620,7 @@ renderHist();
 
   mic.addEventListener("click", () => {
     if (mediaRec && mediaRec.state !== "inactive") { mediaRec.stop(); return; }
-    if (rec) { rec.stop(); return; }
+    if (rec) { stopRequested = true; restarting = false; rec.stop(); return; }
     if ((!SR || speechNetFailed) && canRecord()) startRecorder();
     else if (SR) startSpeech();
     else toast("Voice input needs Chrome/Edge or an AI speech provider");
