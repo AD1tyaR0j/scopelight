@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from . import pipeline
+from . import hinglish, pipeline
 from .estimate import FEATURES, OTHER_FEATURE, PER_PAGE, _page_count, money, parse_date
 from .models import Item, Override, Review, ScopeChange, ScopeResponse, Status
 from .text import segment
@@ -22,17 +22,20 @@ CREEP = re.compile(
 
 
 def _feature_group(value: str) -> str:
-    return next((lbl for rx, lbl, _, _ in FEATURES if rx.search(value)), value.strip().lower())
+    v = hinglish.romanize_voice(value) if hinglish.has_devanagari(value) else value
+    return next((lbl for rx, lbl, _, _ in FEATURES if rx.search(v)), value.strip().lower())
 
 
 def _feature_hours(value: str) -> tuple[float, float]:
-    return next(((lo, hi) for rx, _, lo, hi in FEATURES if rx.search(value)), OTHER_FEATURE)
+    v = hinglish.romanize_voice(value) if hinglish.has_devanagari(value) else value
+    return next(((lo, hi) for rx, _, lo, hi in FEATURES if rx.search(v)), OTHER_FEATURE)
 
 
 def _page_names(items: list[Item]) -> set[str]:
     names = set()
     for it in items:
-        tail = it.value.split(":", 1)[-1]
+        v = hinglish.romanize_voice(it.value) if hinglish.has_devanagari(it.value) else it.value
+        tail = v.split(":", 1)[-1]
         for part in re.split(r",|\band\b|/", tail):
             p = re.sub(r"\b(?:\d+|new|more|extra|separate|an?|one|pages?|screens?)\b", "", part, flags=re.I).strip(" .-").lower()
             if p and len(p) < 30:
@@ -150,11 +153,12 @@ def check(agreed_text: str, message: str, today: date | None = None,
     # creep language that no extracted item explains
     covered = [(c.start, c.end) for c in changes if c.start is not None]
     for cl in segment(message):
-        m = CREEP.search(cl.text)
+        cl_norm = hinglish.romanize_voice(cl.text) if hinglish.has_devanagari(cl.text) else cl.text
+        m = CREEP.search(cl_norm)
         if not m or any(s < cl.end and e > cl.start for s, e in covered):
             continue
         if not re.search(r"\b(?:add|need|want|make|build|include|chahiye|page|feature|section|option|button|integrat|popup|pop-up|"
-                         r"would be (?:nice|great|good|cool)|nice to have|should (?:be able|have|show)|can we|could we)", cl.text, re.I):
+                         r"would be (?:nice|great|good|cool)|nice to have|should (?:be able|have|show)|can we|could we)", cl_norm, re.I):
             continue
         q = cl.text.strip()
         start = cl.start + cl.text.index(q)

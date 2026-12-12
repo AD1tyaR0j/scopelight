@@ -314,6 +314,16 @@ class VoiceRequest(BaseModel):
     use_llm: bool = False
 
 
+class TranscribeRequest(BaseModel):
+    filename: str = Field("voice.webm", max_length=200)
+    data_b64: str = Field(..., max_length=UPLOAD_B64_MAX)
+    mode: Literal["hinglish", "english"] = "hinglish"
+
+
+class TranscribeResponse(BaseModel):
+    text: str
+
+
 class DocumentRequest(BaseModel):
     filename: str = Field(..., max_length=200)
     data_b64: str = Field(..., max_length=UPLOAD_B64_MAX)

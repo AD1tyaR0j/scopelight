@@ -9,8 +9,13 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 
+from . import hinglish
 from .lexicon import PAGE_COUNT
 from .models import EstimateLine, EstimateResponse, Item, Review, Status
+
+
+def _norm(text: str) -> str:
+    return hinglish.romanize_voice(text) if hinglish.has_devanagari(text) else text
 
 # Base effort for setup, layout system and deployment, by kind of project (hours, low-high).
 BASE = [
@@ -71,27 +76,30 @@ RISK = {
 }
 
 CURRENCIES = [
-    (re.compile(r"₹|\brs\.?|\binr\b|rupee", re.I), "INR"),
+    (re.compile(r"₹|\brs\.?|\binr\b|rupee|rupaye|rupay|rupye", re.I), "INR"),
     (re.compile(r"\$|\busd\b|dollar", re.I), "USD"),
     (re.compile(r"€|\beur\b|euro", re.I), "EUR"),
     (re.compile(r"£|\bgbp\b|pound", re.I), "GBP"),
 ]
 SYMBOL = {"INR": "₹", "USD": "$", "EUR": "€", "GBP": "£"}
-NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(k|lakhs?|lacs?|thousand|l)?\b", re.I)
+NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(k|lakhs?|lacs?|thousand|haza?r|hazaar|hajar|crores?|cr|l)?\b", re.I)
 WORDNUM = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
 WORDNUM |= {"fifteen": 15, "twenty": 20}
 
 
 def money(text: str) -> tuple[float, str | None] | None:
     """Parse an amount like 'Rs. 40,000', '$1.5k' or '2 lakh'. Ranges take the upper value."""
+    text = _norm(text)
     vals = []
     for m in NUMBER.finditer(text):
         v = float(m.group(1).replace(",", ""))
         unit = (m.group(2) or "").lower()
-        if unit in ("k", "thousand"):
+        if unit in ("k", "thousand", "hazar", "hazaar", "hajar", "hazr"):
             v *= 1_000
         elif unit.startswith(("lakh", "lac")) or unit == "l":
             v *= 100_000
+        elif unit in ("cr", "crore", "crores"):
+            v *= 10_000_000
         vals.append(v)
     if not vals:
         return None
@@ -100,7 +108,7 @@ def money(text: str) -> tuple[float, str | None] | None:
 
 
 def parse_date(text: str, today: date) -> date | None:
-    t = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", text.strip(" .,"), flags=re.I)
+    t = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", _norm(text).strip(" .,"), flags=re.I)
     t = re.sub(r"\s+", " ", t.replace(",", " "))
     for fmt in ("%d %B %Y", "%d %b %Y", "%B %d %Y", "%b %d %Y", "%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d",
                 "%d %B", "%d %b", "%B %d", "%b %d", "%B %Y", "%b %Y"):
@@ -128,11 +136,12 @@ def _quote(it: Item) -> str | None:
 def _page_count(items: list[Item]) -> int | None:
     counts, names = [], set()
     for it in items:
-        m = PAGE_COUNT.search(it.value)
+        val = _norm(it.value)
+        m = PAGE_COUNT.search(val)
         if m:
             w = m.group(0).split()[0].split("-")[0].lower()
             counts.append(int(w) if w.isdigit() else WORDNUM.get(w, 0))
-        tail = it.value.split(":", 1)[-1] if ":" in it.value else ("" if m else it.value)
+        tail = val.split(":", 1)[-1] if ":" in val else ("" if m else val)
         for part in re.split(r",|\band\b|/", tail):
             p = re.sub(r"\b(pages?|screens?)\b", "", part, flags=re.I).strip(" .-").lower()
             if p and len(p) < 30:
@@ -155,7 +164,8 @@ def estimate(review: Review, rate: float, currency: str = "INR", hours_per_week:
     # 1. base
     pt = next((it for it in by_slot.get("project_type", []) if it.status == Status.confirmed), None)
     if pt:
-        label, (lo, hi) = next(((lbl, r) for rx, lbl, r in BASE if rx.search(pt.value)), DEFAULT_BASE)
+        pt_val = _norm(pt.value)
+        label, (lo, hi) = next(((lbl, r) for rx, lbl, r in BASE if rx.search(pt_val)), DEFAULT_BASE)
         lines.append(EstimateLine(label=f"{label}: setup, layout and launch", kind="base", low_h=lo, high_h=hi,
                                   basis="Confirmed project type", quote=_quote(pt)))
     else:
@@ -180,7 +190,8 @@ def estimate(review: Review, rate: float, currency: str = "INR", hours_per_week:
     # 3. features, grouped so 'online payments' and 'Razorpay' count once
     seen: dict[str, EstimateLine] = {}
     for it in by_slot.get("features", []):
-        grp = next(((lbl, lo, hi) for rx, lbl, lo, hi in FEATURES if rx.search(it.value)), None)
+        val = _norm(it.value)
+        grp = next(((lbl, lo, hi) for rx, lbl, lo, hi in FEATURES if rx.search(val)), None)
         lbl, lo, hi = grp or (it.value.strip().capitalize(), *OTHER_FEATURE)
         if lbl in seen:
             continue
@@ -194,7 +205,7 @@ def estimate(review: Review, rate: float, currency: str = "INR", hours_per_week:
 
     # 4. revisions
     rev = next((it for it in by_slot.get("revisions", []) if it.status == Status.confirmed), None)
-    m = re.search(r"\d+|" + "|".join(WORDNUM), rev.value, re.I) if rev else None
+    m = re.search(r"\d+|" + "|".join(WORDNUM), _norm(rev.value), re.I) if rev else None
     rounds = (int(m.group(0)) if m.group(0).isdigit() else WORDNUM[m.group(0).lower()]) if m else None
     if rounds is not None:
         lines.append(EstimateLine(label=f"{rounds} revision round{'s' if rounds != 1 else ''}", kind="revisions",
@@ -212,7 +223,7 @@ def estimate(review: Review, rate: float, currency: str = "INR", hours_per_week:
     # 5. platform factor
     plat = next((it for it in by_slot.get("platform", []) if it.status == Status.confirmed), None)
     if plat:
-        hit = next(((f, why) for rx, f, why in PLATFORM_FACTOR if rx.search(plat.value)), None)
+        hit = next(((f, why) for rx, f, why in PLATFORM_FACTOR if rx.search(_norm(plat.value))), None)
         if hit:
             f, why = hit
             lines.append(EstimateLine(label=f"{plat.value}: {why}", kind="platform", low_h=round(low * (f - 1), 1),

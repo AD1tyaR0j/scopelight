@@ -51,6 +51,16 @@ def test_money_and_date_parsing():
     assert estimate.money("Rs. 40,000") == (40000, "INR")
     assert estimate.money("around $1.5k") == (1500, "USD")
     assert estimate.money("2 lakh rupees") == (200000, "INR")
+    assert estimate.money("35 hazar rupaye") == (35000, "INR")
+    assert estimate.money("35 हजार रुपये") == (35000, "INR")
     assert estimate.parse_date("15th March 2027", T) == date(2027, 3, 15)
     assert estimate.parse_date("in 3 weeks", T) == date(2026, 12, 26)
     assert estimate.parse_date("next quarter", T) is None
+
+
+def test_hinglish_and_devanagari_estimate_match():
+    rom = est("Mujhe website chahiye, 5 pages, online booking aur contact form, login nahi chahiye, budget 35 hazar rupaye")
+    dev = est("हमें वेबसाइट चाहिए, 5 पेज, ऑनलाइन बुकिंग और कॉन्टैक्ट फॉर्म, लॉगिन नहीं चाहिए, बजट 35 हजार रुपये")
+    assert rom.low_h == dev.low_h and rom.high_h == dev.high_h
+    assert rom.budget["amount"] == 35000 and dev.budget["amount"] == 35000
+    assert rom.budget["currency"] == "INR" and dev.budget["currency"] == "INR"

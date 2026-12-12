@@ -10,7 +10,7 @@ const MODE_LABEL = { "rules": "Rules engine", "rules+llm": "Rules + AI (verified
 const REPLY_SEP = "\n\n--- Client reply ---\n";
 
 const $ = (s) => document.querySelector(s);
-const state = { review: null, original: "", overrides: [], activeProjectId: null, baseline: null, proposal: null };
+const state = { review: null, original: "", overrides: [], activeProjectId: null, baseline: null, proposal: null, voiceNotesAvailable: false };
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function esc(s) {
@@ -50,6 +50,8 @@ async function api(path, body) {
 
 /* ---------- health ---------- */
 api("/api/health").then((h) => {
+  state.voiceNotesAvailable = Boolean(h.voice_notes);
+  window.onHealthLoaded?.(h);
   const b = $("#health");
   b.lastElementChild.textContent = h.llm_available ? "AI assist ready" : "Offline mode";
   b.className = "badge " + (h.llm_available ? "ok" : "");

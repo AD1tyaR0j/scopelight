@@ -52,6 +52,17 @@ def assess(clause: Clause, start: int, end: int, slot: str, asked: bool = False)
 
     Shared by the rules extractor and the LLM verifier, so the LLM can never upgrade a status.
     """
+    if hinglish.has_devanagari(clause.text):
+        latin, spans = hinglish.to_latin_with_map(clause.text)
+        rel_a, rel_b = start - clause.start, end - clause.start
+        hits = [j for j, (a, b) in enumerate(spans) if a < rel_b and b > rel_a]
+        l_start = hits[0] if hits else 0
+        l_end = (hits[-1] + 1) if hits else len(latin)
+        return _assess_raw(Clause(latin, 0, len(latin)), l_start, l_end, slot, asked=asked)
+    return _assess_raw(clause, start, end, slot, asked=asked)
+
+
+def _assess_raw(clause: Clause, start: int, end: int, slot: str, asked: bool = False) -> tuple[Status, str, bool]:
     scope, s0 = _scope(clause, start, end)
     hedge = L.HEDGES.search(scope)
     if hedge:

@@ -183,3 +183,28 @@ def test_hinglish_orders_and_dates():
     assert status_of(review("Customers ko online order karne ka option dena hai."), "features") == Status.confirmed
     assert status_of(review("Next 4 weeks ke andar launch karna hai."), "deadline") == Status.unclear  # relative date
     assert status_of(review("Agar aap React me comfortable ho to batao."), "platform") == Status.unclear
+
+
+def test_hinglish_ownership_revisions_and_devanagari_verify():
+    from app.engine import pipeline, verify
+    r = review("Website chahiye. Photos aur logo hum denge. Domain humare paas hai cafe.in. 2 rounds revisions.")
+    assert status_of(r, "content") == Status.confirmed
+    assert status_of(r, "hosting") == Status.confirmed
+    assert status_of(r, "revisions") == Status.confirmed
+
+    # LLM verification and reply updates must respect Devanagari hedges & negations
+    raw_txt = "हमें वेबसाइट चाहिए। शायद ब्लॉग भी। लॉगिन नहीं चाहिए।"
+    verified, _ = verify.verify_llm_items(raw_txt, [
+        {"slot": "features", "value": "ब्लॉग", "status": "confirmed", "quote": "शायद ब्लॉग भी"},
+        {"slot": "features", "value": "लॉगिन", "status": "confirmed", "quote": "लॉगिन नहीं चाहिए"},
+    ])
+    by_val = {i.value: i for i in verified}
+    assert by_val["ब्लॉग"].status == Status.unclear and not by_val["ब्लॉग"].excluded
+    assert by_val["लॉगिन"].status == Status.confirmed and by_val["लॉगिन"].excluded
+
+    upd = pipeline.update("हमें वेबसाइट चाहिए।", "1. शायद ब्लॉग भी\n2. लॉगिन नहीं चाहिए", [])
+    up_feats = {i.value: i for i in upd.after.items if i.slot == "features"}
+    assert up_feats["1. शायद ब्लॉग भी"].status == Status.unclear if "1. शायद ब्लॉग भी" in up_feats else any(
+        i.status == Status.unclear for i in upd.after.items if i.slot == "features"
+    )
+    assert any(i.excluded for i in upd.after.items if i.slot == "features")
