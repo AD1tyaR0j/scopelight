@@ -214,3 +214,48 @@ def test_voice_only_chat_error_includes_skip_reason(monkeypatch):
     wa = "04/12/2026, 10:15 am - Meera Shah: PTT-20261204-WA0007.opus (file attached)"
     with pytest.raises(ValueError, match="speech-to-text"):
         chat.review_chat(wa, audio={"PTT-20261204-WA0007.opus": b"OggS"})
+
+
+def test_transcribe_endpoint_hinglish_and_english(monkeypatch):
+    import httpx
+    b64 = base64.b64encode(b"webm-audio").decode()
+    monkeypatch.setattr(llm, "transcriber", lambda: None)
+    assert client.post("/api/transcribe", json={"filename": "voice.webm", "data_b64": b64}).status_code == 503
+
+    # Compatible with 2-arg transcribers
+    monkeypatch.setattr(llm, "transcriber", lambda: (lambda audio, name: "हमें वेबसाइट चाहिए"))
+    r_compat = client.post("/api/transcribe", json={"filename": "voice.webm", "data_b64": b64, "mode": "hinglish"})
+    assert r_compat.status_code == 200 and "website" in r_compat.json()["text"]
+
+    # Real transcriber passes Hinglish prompt for hinglish mode and language='en' for english mode
+    seen = []
+
+    def fake_post(url, *, headers=None, data=None, files=None, timeout=None, **kw):
+        seen.append(dict(data))
+        return httpx.Response(200, json={"text": "हमें 5 पेज वेबसाइट चाहिए" if "language" not in data else "Need a 5 page website"})
+
+    monkeypatch.undo()
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.delenv("LLM_SPEECH_MODEL", raising=False)
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    r_hi = client.post("/api/transcribe", json={"filename": "voice.webm", "data_b64": b64, "mode": "hinglish"})
+    assert r_hi.status_code == 200 and "5 pages website" in r_hi.json()["text"]
+    assert "language" not in seen[0] and "Hinglish" in seen[0]["prompt"]
+
+    r_en = client.post("/api/transcribe", json={"filename": "voice.webm", "data_b64": b64, "mode": "english"})
+    assert r_en.status_code == 200 and r_en.json()["text"] == "Need a 5 page website"
+    assert seen[1]["language"] == "en"
+
+
+def test_devanagari_mic_variants_and_verb_do():
+    from app.engine import hinglish, pipeline
+    assert "hata do" in hinglish.romanize_voice("लॉगिन हटा दो")
+    assert "2 lakh" in hinglish.romanize_voice("बजट दो लाख")
+    rev = pipeline.review("हमें वेबसाइट चाहिए, 2 पेज, लॉगिन हटा दो, ब्लॉग छोड़ दो, पेमेंट नही चाहिये, बजट पचास हजार रुपये के आसपास।")
+    excl = {i.value for i in rev.items if i.excluded}
+    assert excl == {"लॉगिन", "ब्लॉग", "पेमेंट"}
+    budget = next(i for i in rev.items if i.slot == "budget")
+    assert budget.status.value == "unclear"
+    assert any(s.slot == "pages" and s.status.value == "confirmed" for s in rev.slots)

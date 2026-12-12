@@ -174,45 +174,350 @@ $("#recent-clear").addEventListener("click", () => { try { localStorage.removeIt
 renderHist();
 
 /* =====================================================================
-   VOICE INPUT (Web Speech API, where the browser supports it)
+   VOICE INPUT (Web Speech API + server AI fallback, Hinglish & English)
    ===================================================================== */
 (() => {
+  const DEV_RE = /[\u0900-\u097f]/;
+  const DEV_TOKEN_RE = /[\u0900-\u0963\u0966-\u097f]+(?:[\u093c\u094d-\u094f-][\u0900-\u0963\u0966-\u097f]+)*|।/g;
+  const DO_VERB_PREV = new Set(["हटा", "छोड़", "रहने", "बता", "भेज", "कर", "बना", "लगा", "डाल", "जोड़", "रख", "ले", "दे"]);
+  const DEV_VOCAB = {
+    "०": "0", "१": "1", "२": "2", "३": "3", "४": "4", "५": "5", "६": "6", "७": "7", "८": "8", "९": "9",
+    "वेबसाइट": "website", "वेबसाईट": "website", "वेबसाइटें": "website", "वेबसाइट्स": "website",
+    "साइट": "site", "साईट": "site", "साइट्स": "site",
+    "ऐप": "app", "एप": "app", "ऍप": "app", "ऐप्स": "app", "एप्स": "app",
+    "एप्लीकेशन": "application", "ऐप्लीकेशन": "application", "एप्लिकेशन": "application",
+    "मोबाइल": "mobile", "एंड्रॉयड": "android", "एंड्रॉइड": "android", "आईओएस": "ios", "आयओएस": "ios",
+    "डैशबोर्ड": "dashboard", "ई-कॉमर्स": "ecommerce", "ईकॉमर्स": "ecommerce", "पोर्टफोलियो": "portfolio",
+    "स्टोर": "store", "ऑनलाइन": "online", "शॉप": "shop", "दुकान": "shop",
+    "वर्डप्रेस": "wordpress", "शॉपिफाई": "shopify", "शॉपिफ़ाई": "shopify", "विक्स": "wix", "वेबफ्लो": "webflow",
+    "रिएक्ट": "react", "नेक्स्टजेएस": "nextjs", "व्यू": "vue", "एंगुलर": "angular",
+    "लारावेल": "laravel", "जेंगो": "django", "नोड": "nodejs",
+    "फ्लटर": "flutter", "पीएचपी": "php", "पायथन": "python", "डेटाबेस": "database",
+    "फायरबेस": "firebase", "फ़ायरबेस": "firebase", "सुपाबेस": "supabase",
+    "मोंगोडीबी": "mongodb", "मायएसक्यूएल": "mysql", "पोस्टग्रेस": "postgres", "फिग्मा": "figma", "फ़िग्मा": "figma",
+    "पेज": "pages", "पेज़": "pages", "पेजेस": "pages", "पेजों": "pages", "पन्ने": "pages",
+    "स्क्रीन": "screens", "स्क्रीन्स": "screens", "स्क्रीनों": "screens",
+    "होम": "home", "होमपेज": "homepage", "अबाउट": "about", "एबाउट": "about",
+    "कॉन्टैक्ट": "contact", "कांटेक्ट": "contact", "संपर्क": "contact",
+    "गैलरी": "gallery", "मेनू": "menu", "मेन्यू": "menu",
+    "सर्विसेज": "services", "सर्विस": "service", "प्रोडक्ट्स": "products", "प्रोडक्ट": "product",
+    "प्राइसिंग": "pricing", "टीम": "team", "ब्लॉग": "blog", "इवेंट्स": "events",
+    "करियर": "careers", "करियर्स": "careers", "शेड्यूल": "schedule", "क्लासेस": "classes",
+    "कोर्स": "course", "कोर्सेस": "courses", "टेस्टिमोनियल्स": "testimonials",
+    "बुकिंग": "booking", "अपोइंटमेंट": "appointment", "अपॉइंटमेंट": "appointment",
+    "पेमेंट": "payment", "पेमेंट्स": "payments", "पेमेन्ट": "payment",
+    "गेटवे": "gateway", "चेकआउट": "checkout", "कार्ट": "cart", "ऑर्डर": "order", "ऑर्डर्स": "orders",
+    "लॉगिन": "login", "लॉग-इन": "login", "साइनअप": "signup", "साइन-अप": "signup",
+    "रजिस्ट्रेशन": "registration", "रजिस्टर": "registration", "अकाउंट": "account", "ओटीपी": "otp",
+    "फॉर्म": "form", "फ़ॉर्म": "form", "फॉर्म्स": "forms", "फ़ॉर्म्स": "forms",
+    "इंक्वायरी": "inquiry", "इन्क्वायरी": "inquiry", "एडमिन": "admin", "पैनल": "panel",
+    "चैट": "chat", "चैटबॉट": "chatbot", "व्हाट्सएप": "whatsapp", "व्हाट्सऐप": "whatsapp", "वॉट्सऐप": "whatsapp",
+    "ईमेल": "email", "सर्च": "search", "फिल्टर": "filters", "फिल्टर्स": "filters",
+    "रिव्यू": "reviews", "रिव्यूज": "reviews", "रेटिंग": "ratings",
+    "मैप": "map", "मैप्स": "maps", "कैलेंडर": "calendar", "नोटिफिकेशन": "notifications", "नोटिफिकेशन्स": "notifications",
+    "सब्सक्रिप्शन": "subscriptions", "सब्सक्रिप्शन्स": "subscriptions", "मेम्बरशिप": "membership", "मेंबरशिप": "membership",
+    "इन्वेंटरी": "inventory", "ट्रैकिंग": "tracking", "डिलीवरी": "delivery",
+    "रेजरपे": "razorpay", "रेज़रपे": "razorpay", "यूपीआई": "upi", "स्ट्राइप": "stripe", "पेपाल": "paypal",
+    "सीओडी": "cod", "कूपन": "coupons", "कूपन्स": "coupons", "विशलिस्ट": "wishlist", "इनवॉइस": "invoice",
+    "रिस्पॉन्सिव": "responsive", "रिस्पांसिव": "responsive", "डार्क": "dark", "मोड": "mode",
+    "एसईओ": "seo", "एनालिटिक्स": "analytics", "गूगल": "google", "इंस्टाग्राम": "instagram",
+    "न्यूज़लेटर": "newsletter", "न्यूजलेटर": "newsletter", "अपलोड": "upload",
+    "बजट": "budget", "बज़ट": "budget", "खर्च": "budget", "खर्चा": "budget", "कीमत": "budget",
+    "पैसा": "budget", "पैसे": "budget",
+    "रुपये": "rupees", "रुपए": "rupees", "रुपया": "rupees", "रुपयों": "rupees", "रुपय": "rupees",
+    "हजार": "hazar", "हज़ार": "hazar", "हजारों": "hazar", "हज़ारों": "hazar",
+    "लाख": "lakh", "करोड़": "crore", "डेढ़": "1.5", "ढाई": "2.5",
+    "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5", "पाँच": "5",
+    "छह": "6", "छः": "6", "सात": "7", "आठ": "8", "नौ": "9", "दस": "10",
+    "ग्यारह": "11", "बारह": "12", "तेरह": "13", "चौदह": "14", "पंद्रह": "15",
+    "सोलह": "16", "सत्रह": "17", "अठारह": "18", "उन्नीस": "19", "बीस": "20",
+    "पच्चीस": "25", "तीस": "30", "पैंतीस": "35", "चालीस": "40", "पैंतालीस": "45",
+    "पचास": "50", "साठ": "60", "सत्तर": "70", "अस्सी": "80", "नब्बे": "90", "सौ": "100",
+    "सस्ता": "sasta", "कम": "kam", "अफोर्डेबल": "affordable", "अफ़ोर्डेबल": "affordable", "रीज़नेबल": "reasonable",
+    "डेडलाइन": "deadline", "टाइमलाइन": "timeline", "लॉन्च": "launch", "जल्दी": "jaldi",
+    "फटाफट": "jaldi", "तुरंत": "urgent", "अर्जेंट": "urgent", "अगले": "agle", "अगला": "agle", "इस": "is",
+    "कल": "tomorrow", "परसों": "parso", "हफ्ते": "hafte", "हफ़्ते": "hafte", "हफ्ता": "hafte", "हफ़्ता": "hafte",
+    "सप्ताह": "hafte", "महीने": "mahine", "महीना": "mahine", "दिन": "din", "दिनों": "din", "साल": "saal", "अंदर": "andar",
+    "जनवरी": "january", "फरवरी": "february", "मार्च": "march", "अप्रैल": "april",
+    "मई": "may", "जून": "june", "जुलाई": "july", "अगस्त": "august",
+    "सितंबर": "september", "अक्टूबर": "october", "नवंबर": "november", "दिसंबर": "december",
+    "डिज़ाइन": "design", "डिजाइन": "design", "मॉडर्न": "modern", "सिंपल": "simple",
+    "साफ": "clean", "क्लीन": "clean", "प्रोफेशनल": "professional", "अच्छा": "acha", "अच्छी": "acha", "अच्छे": "ache",
+    "थीम": "theme", "लेआउट": "layout", "प्रीमियम": "premium",
+    "फोटो": "photos", "फ़ोटो": "photos", "फोटोज": "photos", "फ़ोटोज़": "photos",
+    "तस्वीरें": "photos", "तस्वीर": "photos", "इमेज": "images", "इमेजेस": "images",
+    "वीडियो": "videos", "वीडियोज": "videos", "कंटेंट": "content", "लोगो": "logo", "टेक्स्ट": "text",
+    "डोमेन": "domain", "होस्टिंग": "hosting", "सर्वर": "server", "गोडैडी": "godaddy", "होस्टिंगर": "hostinger",
+    "रिवीजन": "revisions", "रिविजन": "revisions", "रिवीजन्स": "revisions", "रिविजन्स": "revisions",
+    "बदलाव": "revisions", "चेंज": "changes", "चेंजेस": "changes", "राउंड": "rounds", "राउंड्स": "rounds",
+    "अप्रूवल": "approval", "अप्रूव": "approve", "फाइनल": "final", "ओनर": "owner",
+    "योगा": "yoga", "स्टूडियो": "studio", "बिजनेस": "business", "कंपनी": "company", "कम्पनी": "company",
+    "स्टार्टअप": "startup", "कस्टमर": "customer", "कस्टमर्स": "customers", "क्लाइंट": "client", "क्लाइंट्स": "clients",
+    "यूजर": "user", "यूजर्स": "users", "मेंबर": "member", "मेंबर्स": "members", "स्टूडेंट": "student", "स्टूडेंट्स": "students",
+    "रेस्टोरेंट": "restaurant", "कैफे": "cafe", "बेकरी": "bakery", "क्लिनिक": "clinic", "क्लीनिक": "clinic",
+    "हॉस्पिटल": "hospital", "होटल": "hotel", "सलून": "salon", "सैलून": "salon", "जिम": "gym", "फिटनेस": "fitness",
+    "कोचिंग": "coaching", "स्कूल": "school", "कॉलेज": "college", "बुटीक": "boutique", "फैशन": "fashion",
+    "ज्वेलरी": "jewellery", "फर्नीचर": "furniture", "फोटोग्राफी": "photography", "एजेंसी": "agency",
+    "प्रॉपर्टी": "property", "इंश्योरेंस": "insurance", "सॉफ्टवेयर": "software", "सिस्टम": "system",
+    "प्लेटफॉर्म": "platform", "प्लेटफ़ॉर्म": "platform", "पोर्टल": "portal", "फीचर": "feature", "फीचर्स": "features",
+    "प्रोफाइल": "profile", "प्रोफ़ाइल": "profile", "डिटेल": "detail", "डिटेल्स": "details", "मैसेज": "message",
+    "सपोर्ट": "support", "हेल्प": "help", "डिस्काउंट": "discount", "ऑफर": "offer", "ऑफ़र": "offer",
+    "कैटलॉग": "catalog", "प्राइवेसी": "privacy", "सिक्योरिटी": "security", "डेमो": "demo", "मीटिंग": "meeting",
+    "कॉल": "call", "आइडिया": "idea", "कोटेशन": "quotation", "एस्टिमेट": "estimate", "प्रपोजल": "proposal",
+    "बिलिंग": "billing", "जीएसटी": "gst", "टैक्स": "tax", "एड्रेस": "address", "पासवर्ड": "password",
+    "लॉगआउट": "logout", "डाउनलोड": "download", "अपडेट": "update", "क्रिएट": "create", "एडिट": "edit",
+    "डिलीट": "delete", "मैनेज": "manage", "मैनेजमेंट": "management", "इंटीग्रेट": "integrate", "इंटीग्रेशन": "integration",
+    "कस्टम": "custom", "कस्टमाइज": "customize", "बेसिक": "basic", "एडवांस्ड": "advanced", "स्टैंडर्ड": "standard",
+    "फ्री": "free", "फास्ट": "fast", "फ़ास्ट": "fast", "यूनिक": "unique", "बटन": "button",
+    "हेडर": "header", "फुटर": "footer", "बैनर": "banner", "स्लाइडर": "slider", "लिस्ट": "list",
+    "लिस्टिंग": "listing", "लिस्टिंग्स": "listings", "सेक्शन": "section", "सेक्शन्स": "sections",
+    "रिपोर्ट": "report", "रिपोर्ट्स": "reports", "फीडबैक": "feedback", "ऑडियो": "audio", "कमेंट": "comment",
+    "कमेंट्स": "comments", "शेयर": "share", "सेव": "save", "नंबर": "number", "ब्रांड": "brand",
+    "कलर": "color", "कलर्स": "colors", "फॉन्ट": "font", "फ़ॉन्ट": "font", "वायरफ्रेम": "wireframe", "मॉकअप": "mockup",
+    "चाहिए": "chahiye", "चाहिये": "chahiye", "बनानी": "banwani", "बनवानी": "banwani", "बनवाना": "banwani",
+    "बनाना": "banana", "बनाओ": "banao", "बनाएं": "banayen", "बनाएंगे": "banayenge", "बनाऊंगा": "banaunga",
+    "चाहते": "chahte", "चाहता": "chahta", "चाहती": "chahti",
+    "कर": "kar", "करना": "karna", "करनी": "karni", "करने": "karne", "करें": "karen", "करेंगे": "karenge", "करूंगा": "karunga",
+    "सकता": "sakta", "सकती": "sakti", "सकते": "sakte", "सकें": "saken",
+    "रखना": "rakhna", "रखो": "rakho", "रखें": "rakhen", "लगेगा": "lagega", "मिलेगा": "milega",
+    "महंगा": "mehnga", "महंगी": "mehngi", "बढ़िया": "badhiya", "आसान": "aasaan", "तैयार": "taiyar",
+    "जरूरी": "zaroori", "ज़रूरी": "zaroori", "जरूरत": "zaroorat", "ज़रूरत": "zaroorat",
+    "शायद": "shayad", "लगभग": "lagbhag", "करीब": "kareeb", "क़रीब": "kareeb",
+    "आसपास": "aas paas", "आस-पास": "aas paas",
+    "वगैरह": "etc", "वगैरा": "etc", "इत्यादि": "etc", "आदि": "etc",
+    "नहीं": "nahi", "नही": "nahi", "ना": "nahi", "बिना": "without", "मत": "mat",
+    "छोड़": "chhod", "हटा": "hata", "रहने": "rehne", "बता": "bata", "बताना": "batana", "बताओ": "batao",
+    "भेज": "bhej", "भेजना": "bhejna", "भेजो": "bhejo", "भेजेंगे": "bhejenge", "डिस्कस": "discuss",
+    "और": "aur", "या": "ya", "भी": "bhi", "तो": "toh", "अगर": "agar", "लेकिन": "lekin", "मगर": "magar", "ताकि": "taaki",
+    "बाद": "baad", "में": "mein", "से": "se", "का": "ka", "की": "ki", "के": "ke", "को": "ko", "पे": "pe",
+    "लिए": "liye", "साथ": "saath", "है": "hai", "हैं": "hain", "हो": "ho", "पर": "par", "कि": "ki",
+    "मैं": "main", "हम": "hum", "हमें": "humein", "मुझे": "mujhe", "मेरा": "mera", "मेरी": "meri", "मेरे": "mere",
+    "हमारा": "humara", "हमारी": "humari", "हमारे": "humare", "अपना": "apna", "अपनी": "apni", "अपने": "apne",
+    "आप": "aap", "आपका": "aapka", "आपकी": "aapki", "आपके": "aapke",
+    "अभी": "abhi", "दे": "de", "देना": "dena", "देंगे": "denge", "दूंगा": "dunga", "दूंगी": "dungi",
+    "पास": "paas", "दोनों": "dono", "कुछ": "kuch", "सब": "sab", "बहुत": "bahut", "थोड़ा": "thoda", "ज्यादा": "zyada", "ज़्यादा": "zyada",
+    "क्या": "kya", "कब": "kab", "कैसे": "kaise", "क्यों": "kyon", "क्योंकि": "kyonki", "सिर्फ": "sirf", "सिर्फ़": "sirf",
+    "सोच": "soch", "रहे": "rahe", "रहा": "raha", "रही": "rahi", "हूं": "hoon", "हूँ": "hoon", "देखते": "dekhte",
+  };
+  const DEV_VOWELS = { "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo", "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o" };
+  const DEV_MATRAS = { "ा": "a", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ं": "n", "ँ": "n", "ः": "h", "्": "" };
+  const DEV_VOWEL_MATRAS = new Set(["ा", "ि", "ी", "ु", "ू", "ृ", "े", "ै", "ो", "ौ", "ॉ"]);
+  const DEV_LABIALS = new Set(["प", "फ", "ब", "भ", "म", "फ़"]);
+  const DEV_CONS = {
+    "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "ng", "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "ny",
+    "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n", "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+    "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m", "य": "y", "र": "r", "ल": "l", "व": "v", "श": "sh",
+    "ष": "sh", "स": "s", "ह": "h", "ड़": "d", "ढ़": "dh", "क़": "q", "ख़": "kh", "ग़": "g", "ज़": "z", "फ़": "f",
+  };
+
+  function nextHasVowel(word, idx) {
+    if (idx >= word.length) return false;
+    let j = idx;
+    if (DEV_CONS[word.slice(idx, idx + 2)]) j += 2;
+    else if (DEV_CONS[word[idx]]) j += 1;
+    else return false;
+    return j < word.length && DEV_VOWEL_MATRAS.has(word[j]);
+  }
+
+  function translitWord(word) {
+    if (DEV_VOCAB[word]) return DEV_VOCAB[word];
+    if (word in DEV_MATRAS || word === "़") return "";
+    const out = [];
+    let i = 0, hadVowel = false, afterCluster = false;
+    while (i < word.length) {
+      const ch = word[i], pair = word.slice(i, i + 2);
+      let cons = null;
+      if (word.slice(i, i + 3) === "ज्ञ") { cons = "gy"; i += 3; }
+      else if (DEV_CONS[pair]) { cons = DEV_CONS[pair]; i += 2; }
+      else if (DEV_CONS[ch]) { cons = DEV_CONS[ch]; i += 1; }
+      else if (DEV_VOWELS[ch]) { out.push(DEV_VOWELS[ch]); hadVowel = true; afterCluster = false; i += 1; continue; }
+      else if (ch in DEV_MATRAS) {
+        if (ch === "ं" || ch === "ँ") {
+          out.push(DEV_LABIALS.has(word[i + 1] || "") ? "m" : "n");
+          afterCluster = true;
+        } else {
+          out.push(DEV_MATRAS[ch]);
+          afterCluster = false;
+        }
+        i += 1;
+        continue;
+      } else if (DEV_VOCAB[ch]) { out.push(DEV_VOCAB[ch]); hadVowel = true; afterCluster = false; i += 1; continue; }
+      else { out.push(ch.charCodeAt(0) < 128 ? ch : ""); afterCluster = false; i += 1; continue; }
+      out.push(cons);
+      const nxt = word[i] || "";
+      if (nxt === "्") { afterCluster = true; i += 1; }
+      else if (DEV_VOWEL_MATRAS.has(nxt)) { out.push(DEV_MATRAS[nxt]); hadVowel = true; afterCluster = false; i += 1; }
+      else if (nxt === "ं" || nxt === "ँ" || nxt === "ः") { out.push("a"); hadVowel = true; afterCluster = false; }
+      else if (nxt === "अ") { hadVowel = true; afterCluster = false; }
+      else if (nxt && i < word.length) {
+        if (hadVowel && !afterCluster && nextHasVowel(word, i)) {
+          afterCluster = false;
+        } else {
+          out.push("a");
+          hadVowel = true;
+          afterCluster = false;
+        }
+      }
+    }
+    return out.join("") || word;
+  }
+
+  function devanagariToHinglish(text) {
+    if (!text || !DEV_RE.test(text)) return text;
+    let prev = "";
+    const out = text.replace(DEV_TOKEN_RE, (tok) => {
+      let rep;
+      if (tok === "।") rep = ".";
+      else if (tok === "दो" && DO_VERB_PREV.has(prev)) rep = "do";
+      else rep = translitWord(tok);
+      prev = tok;
+      return rep || " ";
+    });
+    return out.replace(/\s{2,}/g, " ").trim();
+  }
+
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mic = $("#mic"), langSel = $("#mic-lang");
-  if (!SR) return;
-  mic.hidden = false;
+  const MODES = {
+    hinglish: { srLang: "hi-IN", apiMode: "hinglish", label: "Hinglish (Hi + En)" },
+    "en-IN": { srLang: "en-IN", apiMode: "english", label: "English (IN)" },
+    "en-US": { srLang: "en-US", apiMode: "english", label: "English (US)" },
+  };
+  const canRecord = () => Boolean(state.voiceNotesAvailable && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined");
+
+  function syncMicVisibility() {
+    const show = Boolean(SR || canRecord());
+    mic.hidden = !show;
+    if (langSel) langSel.hidden = !show;
+  }
+  syncMicVisibility();
+  window.onHealthLoaded = syncMicVisibility;
+
   if (langSel) {
-    langSel.hidden = false;
-    try { const saved = localStorage.getItem("scopelight-mic-lang"); if (saved) langSel.value = saved; } catch {}
+    try {
+      const saved = localStorage.getItem("scopelight-mic-lang");
+      if (saved === "hi-IN") langSel.value = "hinglish";
+      else if (saved && MODES[saved]) langSel.value = saved;
+    } catch {}
     langSel.addEventListener("change", () => { try { localStorage.setItem("scopelight-mic-lang", langSel.value); } catch {} });
   }
-  let rec = null, base = "";
-  mic.addEventListener("click", () => {
-    if (rec) { rec.stop(); return; }
+
+  let rec = null, mediaRec = null, mediaStream = null, speechNetFailed = false, base = "";
+  const setListening = (on) => {
+    mic.classList.toggle("listening", on);
+    mic.setAttribute("aria-pressed", String(on));
+  };
+  const appendDictation = (chunk) => {
+    const clean = chunk.trim();
+    if (!clean) return;
+    const cur = req.value;
+    req.value = (cur && !/\s$/.test(cur) ? cur + " " : cur) + clean;
+    updateCount();
+  };
+
+  async function startRecorder() {
+    const modeKey = langSel?.value || "hinglish";
+    const modeCfg = MODES[modeKey] || MODES.hinglish;
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      toast("Microphone permission was denied");
+      return;
+    }
+    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]
+      .find((m) => MediaRecorder.isTypeSupported(m)) || "";
+    const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm";
+    const chunks = [];
+    mediaRec = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+    mediaRec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+    mediaRec.onstop = async () => {
+      const tracks = mediaStream ? mediaStream.getTracks() : [];
+      tracks.forEach((t) => t.stop());
+      mediaStream = null; mediaRec = null; setListening(false);
+      const blob = new Blob(chunks, { type: mime || "audio/webm" });
+      if (!blob.size) { toast("No audio recorded"); return; }
+      toast(`Transcribing (${modeCfg.label})…`);
+      try {
+        const data_b64 = await new Promise((res, rej) => {
+          const fr = new FileReader();
+          fr.onload = () => res(String(fr.result || ""));
+          fr.onerror = () => rej(new Error("Could not read recording"));
+          fr.readAsDataURL(blob);
+        });
+        const out = await api("/api/transcribe", { filename: `voice.${ext}`, data_b64, mode: modeCfg.apiMode });
+        const txt = modeCfg.apiMode === "hinglish" ? devanagariToHinglish(out.text || "") : (out.text || "");
+        if (txt.trim()) { appendDictation(txt); toast("Voice added"); }
+        else toast("No speech detected in recording");
+      } catch (err) {
+        toast(err.message || "Voice transcription failed");
+      }
+    };
+    mediaRec.start();
+    setListening(true);
+    toast(`Recording (${modeCfg.label})… click mic again to transcribe`);
+  }
+
+  function startSpeech() {
+    const modeKey = langSel?.value || "hinglish";
+    const modeCfg = MODES[modeKey] || MODES.hinglish;
     rec = new SR();
-    const lang = langSel?.value || "en-IN";
-    rec.continuous = true; rec.interimResults = true; rec.lang = lang;
+    rec.continuous = true; rec.interimResults = true; rec.lang = modeCfg.srLang;
     base = req.value;
-    let finalText = "";
     rec.onresult = (e) => {
-      let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) finalText += e.results[i][0].transcript + " ";
-        else interim += e.results[i][0].transcript;
+      let finalText = "", interim = "";
+      for (let i = 0; i < e.results.length; i++) {
+        const raw = e.results[i][0].transcript;
+        const txt = (modeCfg.apiMode === "hinglish" ? devanagariToHinglish(raw) : raw).trim();
+        if (!txt) continue;
+        if (e.results[i].isFinal) finalText += txt + " ";
+        else interim += (interim ? " " : "") + txt;
       }
       req.value = (base && !/\s$/.test(base) ? base + " " : base) + finalText + interim;
       updateCount();
     };
-    rec.onerror = (e) => toast(e.error === "not-allowed" ? "Microphone permission was denied" : "Voice input stopped");
-    rec.onend = () => { rec = null; mic.classList.remove("listening"); mic.setAttribute("aria-pressed", "false"); };
+    rec.onerror = (e) => {
+      if (e.error === "not-allowed") {
+        toast("Microphone permission was denied");
+      } else if (e.error === "no-speech") {
+        toast("No speech detected — try speaking closer to the mic");
+      } else if (e.error === "language-not-supported" && modeKey === "hinglish") {
+        if (canRecord()) {
+          rec = null; setListening(false);
+          startRecorder();
+        } else {
+          if (langSel) langSel.value = "en-IN";
+          toast("Hinglish browser dictation isn't supported here; switched to English (IN)");
+        }
+      } else if (e.error === "network" || e.error === "service-not-allowed") {
+        speechNetFailed = true;
+        if (canRecord()) {
+          rec = null; setListening(false);
+          startRecorder();
+        } else {
+          toast("Browser speech service is unavailable here. Upload a Voice note or configure an AI key for mic transcription.");
+        }
+      } else {
+        toast("Voice input stopped");
+      }
+    };
+    rec.onend = () => { rec = null; setListening(false); };
     try {
       rec.start();
-      mic.classList.add("listening"); mic.setAttribute("aria-pressed", "true");
-      toast(`Listening (${lang === "hi-IN" ? "हिन्दी / Hinglish" : lang === "en-IN" ? "En-IN / Hinglish" : lang})… click mic to stop`);
+      setListening(true);
+      toast(`Listening (${modeCfg.label})… click mic to stop`);
     } catch {
       rec = null;
-      toast("Voice input couldn't start here");
+      if (canRecord()) startRecorder();
+      else toast("Voice input couldn't start here");
     }
+  }
+
+  mic.addEventListener("click", () => {
+    if (mediaRec && mediaRec.state !== "inactive") { mediaRec.stop(); return; }
+    if (rec) { rec.stop(); return; }
+    if ((!SR || speechNetFailed) && canRecord()) startRecorder();
+    else if (SR) startSpeech();
+    else toast("Voice input needs Chrome/Edge or an AI speech provider");
   });
 })();
 

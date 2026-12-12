@@ -128,7 +128,7 @@
       <label for="req" class="sr-only">Client request</label>
       <div class="req-wrap">
       <button type="button" id="mic" class="icon-btn mic" hidden aria-pressed="false" aria-label="Dictate the request (voice input)"
-        title="Voice input. Your browser's speech service converts speech to text; audio may be processed by the browser vendor.">
+        title="Voice input (Hinglish &amp; English). Uses browser speech recognition or server AI transcription when configured.">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>
       <textarea id="req" rows="6" maxlength="20000" placeholder="e.g. Hey! Need a modern website for my yoga studio asap, maybe with online booking…"></textarea>
@@ -141,8 +141,8 @@
           </label>
           <span id="llm-note" class="muted small">Not configured. The offline rules engine is used.</span>
           <select id="mic-lang" class="mic-lang" hidden aria-label="Voice dictation language">
-            <option value="en-IN" selected>Mic: En-IN / Hinglish</option>
-            <option value="hi-IN">Mic: हिन्दी / Hinglish</option>
+            <option value="hinglish" selected>Mic: Hinglish (Hi + En)</option>
+            <option value="en-IN">Mic: English (IN)</option>
             <option value="en-US">Mic: English (US)</option>
           </select>
         </div>
@@ -353,8 +353,8 @@
     <button type="button" class="chip" id="demo-exit">Exit demo</button>
   </div>
   <footer class="app-foot muted small">Scopelight makes drafts only. Review everything before sending it to a client.<br>Made by Team Quintet with the help of AI (Claude by Anthropic).</footer>
-  <script src="/static/app.js?v=6"></script>
-  <script src="/static/app-extras.js?v=4"></script>
+  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app-extras.js?v=6"></script>
   <script src="/static/app-pro.js?v=3"></script>
   <script src="/static/app-intake.js?v=4"></script>
   <script src="/static/app-sync.js?v=2"></script>

@@ -15,6 +15,7 @@ import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
 
+from . import hinglish
 from .estimate import FEATURES, OTHER_FEATURE, PER_PAGE, estimate, parse_date
 from .models import Addon, Deliverable, Milestone, Proposal, Review, Status
 
@@ -42,11 +43,13 @@ MILESTONES = [("Design and setup", 0.30, 0.30), ("Build", 0.40, 0.80), ("Launch 
 
 
 def _group(value: str) -> str:
-    return next((lbl for rx, lbl, _, _ in FEATURES if rx.search(value)), value.strip().capitalize())
+    v = hinglish.romanize_voice(value) if hinglish.has_devanagari(value) else value
+    return next((lbl for rx, lbl, _, _ in FEATURES if rx.search(v)), value.strip().capitalize())
 
 
 def _page_names(value: str) -> list[str]:
-    tail = value.split(":", 1)[1] if ":" in value else value
+    v = hinglish.romanize_voice(value) if hinglish.has_devanagari(value) else value
+    tail = v.split(":", 1)[1] if ":" in v else v
     names = []
     for part in re.split(r",|\band\b|/", tail):
         p = re.sub(r"\b(?:\d+|pages?|screens?)\b", "", part, flags=re.I).strip(" .-")

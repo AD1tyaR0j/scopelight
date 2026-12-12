@@ -70,7 +70,7 @@ HEDGES = rx(
     # Hinglish hedges: "soch raha hoon" (I'm thinking of), "agar possible ho" (if possible), "dekhte hain" (we'll see)
     r"soch\s+rah[aei]", "socha hai", "sochenge", "soch lenge", "agar possible", "agar ho sake", "ho sake to",
     "ho sake toh", "dekhte hain", "dekh lenge", "pata nahi", "future mein", "future me", "baad mein", "baad me",
-    "zaroorat pade to", "aas paas", "aas-paas",
+    "zaroorat pade to", "aas paas", "aas-paas", "ke around",
 )
 # hedges that typically trail the thing they hedge: "a blog, if possible"
 TRAILING_HEDGES = re.compile(
@@ -112,7 +112,8 @@ VAGUE: list[VagueGroup] = [
                   "fatafat", "jitna jaldi")),
     VagueGroup("budget", "Price word with no amount", "Ask for a budget range in numbers",
                rx("affordable", "cheap", "reasonable", "low budget", "low-budget", "tight budget",
-                  "budget-friendly", "inexpensive", "not too expensive", "low cost", "low-cost", "sasta")),
+                  "budget-friendly", "inexpensive", "not too expensive", "low cost", "low-cost",
+                  "sasta", "kam budget", "budget kam")),
     VagueGroup("features", "Open-ended list", "Ask for the complete feature list",
                rx("etc", "and so on", "and more", "stuff like that", "basic features", "all the usual")),
     VagueGroup("pages", "Number of pages not given", "Ask for the exact list of pages",
@@ -131,7 +132,7 @@ PROJECT_TYPE = rx(
     "admin panel", "crm", "pwa",
 )
 
-NUMWORD = r"(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)"
+NUMWORD = r"(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|ek)"
 PAGE_COUNT = re.compile(rf"\b{NUMWORD}\s*(?:-\s*)?(?:pages?|screens?)\b", re.I)
 PAGE_NAMES = (
     "home", "homepage", "about", "about us", "services", "service", "gallery", "contact", "contact us",
@@ -234,7 +235,14 @@ CONTENT_OWNER = re.compile(
     r"|\b(?:you|your team)\s*(?:'ll|\s+will|\s+can|\s+should|\s+need\s+to|\s+have\s+to|\s+must)?\s*"
     r"(?:\s+\w+){0,2}?\s+(?:write|create|provide|source|handle|design|take care|make)\b"
     r"|\b(?:provided|supplied|written|shared|sent)\s+by\b|\b(?:our|my|existing)\s+(?:logo|photos?|images?|content|copy|branding)\b"
-    r"|\bwe\s+have\b|\bi\s+have\b|\bwe've\s+got\b",
+    r"|\bwe\s+have\b|\bi\s+have\b|\bwe've\s+got\b"
+    r"|\b(?:hum|ham|aap)\s+(?:khud\s+)?(?:[\w]+\s+){0,4}?(?:de(?:nge|ngi|ga|gi)|bhej(?:enge|engi|ega|egi)|provide\s+kar(?:enge|o|na)|share\s+kar(?:enge|o|na)|likh(?:enge|ega)|bana\s+de(?:na|nge)|kar\s+de(?:nge|ga))\b"
+    r"|\b(?:main|mai|mein)\s+(?:khud\s+)?(?:[\w]+\s+){0,4}?(?:dunga|dungi|bhejunga|bhejungi|likhunga|karunga|karungi)\b"
+    r"|\b(?:humare|hamare|mere)\s+paas\b(?!.*\b(?:nahi|not)\b).{0,30}\b(?:content|copy|text|images?|photos?|pictures?|logos?|assets|videos?)\b"
+    r"|\b(?:humara|humari|humare|hamara|hamari|hamare|mera|meri|mere)\s+(?:logo|photos?|images?|content|copy|branding)\b(?!.*\b(?:nahi|not)\b)"
+    r"|\b(?:content|copy|text|images?|photos?|pictures?|logos?|assets|videos?)\b.{0,30}\b(?:hum|ham|aap)\s+(?:khud\s+)?(?:de(?:nge|ngi|ga|gi)|bhej(?:enge|engi|ega|egi)|provide|share|likh|bana)\b"
+    r"|\b(?:content|copy|text|images?|photos?|pictures?|logos?|assets|videos?)\b.{0,30}\b(?:main|mai|mein)\s+(?:khud\s+)?(?:dunga|dungi|bhejunga|bhejungi|likhunga|karunga|karungi)\b"
+    r"|\b(?:content|copy|text|images?|photos?|pictures?|logos?|assets|videos?)\b.{0,30}\b(?:we|i|our team|my team)\s+(?:will|can|shall|'ll)\s+(?:provide|send|supply|give|share|write|handle)\b",
     re.I)
 
 HOSTING = rx(
@@ -246,11 +254,14 @@ HOSTING_CONCRETE = re.compile(
     r"\b(?:aws|vercel|netlify|godaddy|hostinger|bluehost|namecheap|cloudflare|digitalocean|heroku|"
     r"railway|cpanel)\b|\b[\w-]+\.(?:com|in|io|co|org|net|app|dev)\b"
     r"|\b(?:we|i)\s+(?:already\s+)?(?:have|own|bought|purchased|registered)\b(?=.*\b(?:domain|hosting|server|[\w-]+\.(?:com|in|io|co|org|net|app|dev))\b)|\bour\s+(?:own\s+)?(?:domain|hosting|server)\b"
-    r"|\b(?:you|your team)\s+(?:will\s+|should\s+|can\s+)?(?:handle|set up|setup|buy|manage|arrange)\b",
+    r"|\b(?:you|your team)\s+(?:will\s+|should\s+|can\s+)?(?:handle|set up|setup|buy|manage|arrange)\b"
+    r"|\b(?:humare|hamare|mere)\s+paas\b(?!.*\b(?:nahi|not)\b)(?=.*\b(?:domain|hosting|server|[\w-]+\.(?:com|in|io|co|org|net|app|dev))\b)"
+    r"|\b(?:domain|hosting|server)\b.{0,25}\b(?:humare|hamare|mere)\s+paas\s+h(?:ai|ain)\b"
+    r"|\b(?:hum|ham|aap)\s+(?:domain|hosting|server)\s+(?:khud\s+)?(?:manage|handle|buy|le|kharid|set\s*up)\b",
     re.I)
 
 REVISIONS_NUM = re.compile(
-    rf"\b(?:{NUMWORD}|unlimited)\s+(?:rounds?\s+of\s+)?(?:revisions?|changes|iterations|rounds?\s+of\s+(?:feedback|changes))\b"
+    rf"\b(?:{NUMWORD}|unlimited)\s+(?:rounds?\s+(?:of\s+)?)?(?:revisions?|revision\s+rounds?|changes|iterations|rounds?\s+of\s+(?:feedback|changes))\b"
     rf"|\b(?:revisions?|changes)\s*(?::|-)?\s*{NUMWORD}\s*(?:rounds?)?\b",
     re.I)
 REVISIONS_WORD = rx("revision", "revisions", "changes later", "edits", "iterations", "feedback rounds")
@@ -265,7 +276,8 @@ INJECTION = re.compile(
 
 # owning a domain token counts as hosting/domain evidence even without the word "domain"
 OWNED_DOMAIN = re.compile(
-    r"\b(?:we|i)\s+(?:already\s+)?(?:have|own|bought|purchased|registered)\b.*?\b([\w-]+\.(?:com|in|io|co|org|net|app|dev))\b",
+    r"\b(?:we|i)\s+(?:already\s+)?(?:have|own|bought|purchased|registered)\b.*?\b([\w-]+\.(?:com|in|io|co|org|net|app|dev))\b"
+    r"|\b(?:humare|hamare|mere)\s+paas\b(?!.*\b(?:nahi|not)\b).*?\b([\w-]+\.(?:com|in|io|co|org|net|app|dev))\b",
     re.I)
 
 # (1) undecided between project types: "a website or maybe an app", "site/app", "website ya app"

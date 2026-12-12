@@ -144,8 +144,9 @@ AUDIO_MIME = {
 HINGLISH_SPEECH_PROMPT = (
     "Transcribe accurately in Hinglish using Roman/Latin script (keep Hindi words romanized, do not translate). "
     "Use digits for budgets/counts. Example: Ek modern website chahiye, online booking aur contact form chahiye, "
-    "budget Rs. 35,000 hazar ke aas paas, shayad blog bhi, launch agle hafte, login nahi chahiye."
+    "budget Rs. 35,000, shayad blog bhi, launch agle hafte, login nahi chahiye."
 )
+ENGLISH_SPEECH_PROMPT = "Transcribe accurately in English. Use digits for budgets and counts."
 VISION_MODELS = {"groq": "qwen/qwen3.8-27b", "openai": "gpt-4o-mini", "gemini": "gemini-2.5-flash",
                  "openrouter": "google/gemini-2.5-flash"}
 OCR_PROMPT = ("Transcribe ALL text in this image exactly as written, in reading order, one line per line. "
@@ -173,23 +174,26 @@ def _audio_mime(name: str) -> str:
 
 
 def transcriber():
-    """Return fn(audio_bytes, filename) -> text, or None when no speech model is available."""
+    """Return fn(audio_bytes, filename, language=None) -> text, or None when no speech model is available."""
     kb = _key_and_base()
     model = os.getenv("LLM_SPEECH_MODEL", "").strip() or (SPEECH_MODELS.get(kb[2]) if kb else None)
     if not kb or not model:
         return None
     key, base, provider = kb
-    prompt = os.getenv("LLM_SPEECH_PROMPT", "").strip() or HINGLISH_SPEECH_PROMPT
+    default_prompt = os.getenv("LLM_SPEECH_PROMPT", "").strip() or HINGLISH_SPEECH_PROMPT
 
-    def run(audio: bytes, name: str) -> str:
+    def run(audio: bytes, name: str, language: str | None = None) -> str:
         mime = _audio_mime(name)
+        prompt = ENGLISH_SPEECH_PROMPT if language == "en" else default_prompt
         if provider == "gemini" and not os.getenv("LLM_SPEECH_MODEL", "").strip():
             return _transcribe_gemini(base, key, model, audio, mime, prompt)
+        payload = {"model": model, "response_format": "json", "temperature": "0", "prompt": prompt}
+        if language:
+            payload["language"] = language
         for attempt in range(2):  # free tiers rate-limit: wait briefly and retry once
             try:
                 r = httpx.post(f"{base.rstrip('/')}/audio/transcriptions", headers={"Authorization": f"Bearer {key}"},
-                               data={"model": model, "response_format": "json", "temperature": "0", "prompt": prompt},
-                               files={"file": (name, audio, mime)}, timeout=60)
+                               data=payload, files={"file": (name, audio, mime)}, timeout=60)
             except httpx.HTTPError as e:
                 raise LLMError(f"speech-to-text failed: {type(e).__name__}") from e
             if r.status_code != 429 or attempt:

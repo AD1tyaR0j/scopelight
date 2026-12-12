@@ -17,13 +17,13 @@ from fastapi.staticfiles import StaticFiles
 import base64
 import binascii
 
-from .engine import agent, chat, document, estimate, llm, pipeline, proposal, scope, sync
+from .engine import agent, chat, document, estimate, hinglish, llm, pipeline, proposal, scope, sync
 from .engine.evaluate import DATASETS, available, run_eval
 from .engine.models import (AgentRequest, AgentResponse, ChatRequest, ChatResponse, ConversationRequest, DocumentRequest,
                             DocumentResponse, SyncAuth, SyncRegister,
                             EstimateRequest, EstimateResponse, Proposal, ProposalRequest, Review, ReviewRequest,
-                            ScopeRequest, ScopeResponse, SealRequest, UpdateRequest, UpdateResponse, VerifyRequest,
-                            VoiceRequest)
+                            ScopeRequest, ScopeResponse, SealRequest, TranscribeRequest, TranscribeResponse,
+                            UpdateRequest, UpdateResponse, VerifyRequest, VoiceRequest)
 
 STATIC = Path(__file__).parent / "static"
 mimetypes.add_type("application/manifest+json", ".webmanifest")
@@ -161,6 +161,29 @@ def voice_note_intake(req: VoiceRequest) -> DocumentResponse:
         return chat.review_voice(req.filename, _b64(req.data_b64), use_llm=req.use_llm)
     except (ValueError, llm.LLMError) as e:
         raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/transcribe", response_model=TranscribeResponse)
+def transcribe_audio(req: TranscribeRequest) -> TranscribeResponse:
+    """Transcribe recorded microphone audio in Hinglish or English."""
+    t = llm.transcriber()
+    if t is None:
+        raise HTTPException(
+            503,
+            "Voice transcription needs an AI provider (Groq, OpenAI, or Gemini) configured on the server.",
+        )
+    raw = _b64(req.data_b64)
+    if not raw or len(raw) > chat.MAX_AUDIO_BYTES:
+        raise HTTPException(422, "Audio recording is empty or larger than 8 MB.")
+    try:
+        lang = "en" if req.mode == "english" else None
+        try:
+            heard = t(raw, req.filename, language=lang).strip()
+        except TypeError:
+            heard = t(raw, req.filename).strip()
+    except llm.LLMError as e:
+        raise HTTPException(502, str(e)) from e
+    return TranscribeResponse(text=hinglish.romanize_voice(heard))
 
 
 @app.post("/api/proposal", response_model=Proposal)
