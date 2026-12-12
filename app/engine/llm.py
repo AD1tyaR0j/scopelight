@@ -147,6 +147,12 @@ HINGLISH_SPEECH_PROMPT = (
     "budget Rs. 35,000, shayad blog bhi, launch agle hafte, login nahi chahiye."
 )
 ENGLISH_SPEECH_PROMPT = "Transcribe accurately in English. Use digits for budgets and counts."
+AUTO_SPEECH_PROMPT = (
+    "Auto-detect whether the speaker is speaking English (India/US) or Hinglish (Hindi + English). "
+    "Keep English phrases verbatim in English. If Hindi or Hinglish is spoken, transcribe in clean Roman/Latin Hinglish script "
+    "(e.g., website chahiye, online booking, budget Rs. 35,000, shayad blog, agle hafte, login nahi chahiye). "
+    "Use digits for budgets and counts."
+)
 VISION_MODELS = {"groq": "qwen/qwen3.8-27b", "openai": "gpt-4o-mini", "gemini": "gemini-2.5-flash",
                  "openrouter": "google/gemini-2.5-flash"}
 OCR_PROMPT = ("Transcribe ALL text in this image exactly as written, in reading order, one line per line. "
@@ -184,11 +190,11 @@ def transcriber():
 
     def run(audio: bytes, name: str, language: str | None = None) -> str:
         mime = _audio_mime(name)
-        prompt = ENGLISH_SPEECH_PROMPT if language == "en" else default_prompt
+        prompt = ENGLISH_SPEECH_PROMPT if language == "en" else (AUTO_SPEECH_PROMPT if language == "auto" else default_prompt)
         if provider == "gemini" and not os.getenv("LLM_SPEECH_MODEL", "").strip():
             return _transcribe_gemini(base, key, model, audio, mime, prompt)
         payload = {"model": model, "response_format": "json", "temperature": "0", "prompt": prompt}
-        if language:
+        if language and language != "auto":
             payload["language"] = language
         for attempt in range(2):  # free tiers rate-limit: wait briefly and retry once
             try:
