@@ -39,7 +39,7 @@
   </sub>
 </p>
 
-> Built for the *BriefReady* challenge at **CodeCrafters India 2026** by **Team Quintet** (Aditya, Aditi, Smriti, Muskan, Divyesh), with the help of AI (Claude by Anthropic).
+> Built for the *Scopelight* challenge at **CodeCrafters India 2026** by **Team Quintet** (Aditya, Aditi, Smriti, Muskan, Divyesh), with the help of AI (Claude by Anthropic and AntiGravity by Google).
 
 <p align="center">
   <img src="screenshots/1-hero.png" alt="Scopelight landing page: a hand-drawn crowd of clients, a vague request and a confirmed answer" width="90%">
