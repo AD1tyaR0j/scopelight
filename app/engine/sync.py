@@ -201,10 +201,21 @@ def _loose_date(s: str | None) -> str | None:
     return None
 
 
+def _hdr(headers: dict, key: str) -> str:
+    v = headers.get(key, "")
+    if isinstance(v, list):
+        return ", ".join(str(x) for x in v if x)
+    return str(v or "")
+
+
 def normalize(payload: dict) -> dict:
     """Postmark, CloudMailin (JSON) or a simple {from, to, subject, text, date} payload."""
     if "FromFull" in payload or "TextBody" in payload:                       # Postmark
-        to = [payload.get("OriginalRecipient", "")] + [r.get("Email", "") for r in payload.get("ToFull", []) + payload.get("CcFull", []) + payload.get("BccFull", [])]
+        hdr_vals = [str(x.get("Value", "")) for x in payload.get("Headers", [])
+                    if isinstance(x, dict) and str(x.get("Name", "")).lower() in ("delivered-to", "x-original-to", "x-forwarded-to")]
+        to = ([payload.get("OriginalRecipient", "")]
+              + [r.get("Email", "") for r in payload.get("ToFull", []) + payload.get("CcFull", []) + payload.get("BccFull", [])]
+              + [a for _, a in getaddresses(hdr_vals)])
         return {"from": payload.get("From", ""), "to": to, "subject": payload.get("Subject", ""),
                 "text": payload.get("TextBody") or _strip_html(payload.get("HtmlBody", "")),
                 "date": payload.get("Date"), "message_id": payload.get("MessageID", ""),
@@ -212,10 +223,15 @@ def normalize(payload: dict) -> dict:
                 "attachments": [a.get("Name", "") for a in payload.get("Attachments", [])]}
     if "envelope" in payload and "headers" in payload:                          # CloudMailin JSON
         h = {k.lower(): v for k, v in payload["headers"].items()}
-        to = [payload["envelope"].get("to", "")] + [a for _, a in getaddresses([str(h.get("to", "")), str(h.get("cc", ""))])]
-        return {"from": str(h.get("from", "")), "to": to, "subject": str(h.get("subject", "")),
+        env = payload.get("envelope") or {}
+        recips = env.get("recipients") or []
+        if isinstance(recips, str):
+            recips = [recips]
+        addr_headers = [_hdr(h, k) for k in ("to", "cc", "delivered-to", "x-original-to", "x-forwarded-to", "resent-to")]
+        to = [env.get("to", "")] + list(recips) + [a for _, a in getaddresses(addr_headers)]
+        return {"from": _hdr(h, "from"), "to": to, "subject": _hdr(h, "subject"),
                 "text": payload.get("plain") or _strip_html(payload.get("html") or ""),
-                "date": h.get("date"), "message_id": str(h.get("message_id", h.get("message-id", ""))), "tag": "",
+                "date": _hdr(h, "date") or None, "message_id": _hdr(h, "message_id") or _hdr(h, "message-id"), "tag": "",
                 "attachments": [a.get("file_name", "") for a in payload.get("attachments", [])]}
     to = payload.get("to", [])
     return {"from": payload.get("from", ""), "to": to if isinstance(to, list) else [to], "subject": payload.get("subject", ""),

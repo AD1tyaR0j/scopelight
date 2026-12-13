@@ -262,7 +262,11 @@ def ocr(image: bytes, mime: str) -> str:
         time.sleep(_retry_after(r))
         r = client._post(payload)
     msg = client._message(r)
-    text = re.sub(r"^```\w*\n?|```$", "", (msg.get("content") or "").strip()).strip()
+    raw = msg.get("content") or ""
+    if isinstance(raw, list):
+        raw = "\n".join(str(p.get("text", "")) for p in raw if isinstance(p, dict))
+    cleaned = re.sub(r"(?is)<think>.*?</think>", "", str(raw)).strip()
+    text = re.sub(r"^```\w*\n?|```$", "", cleaned).strip()
     return dedupe_lines(text)
 
 

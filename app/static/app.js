@@ -51,13 +51,17 @@ async function api(path, body) {
 /* ---------- health ---------- */
 api("/api/health").then((h) => {
   state.voiceNotesAvailable = Boolean(h.voice_notes);
+  state.imageOcrAvailable = Boolean(h.image_ocr);
   window.onHealthLoaded?.(h);
   const b = $("#health");
   b.lastElementChild.textContent = h.llm_available ? "AI assist ready" : "Offline mode";
   b.className = "badge " + (h.llm_available ? "ok" : "");
+  const caps = [h.voice_notes && "voice-note audio", h.image_ocr && "screenshot OCR"].filter(Boolean);
   if (h.llm_available) {
     $("#use-llm").disabled = false;
-    $("#llm-note").textContent = "When on, the request is sent to the configured AI provider. Every AI claim is checked against your text.";
+    $("#llm-note").textContent = `When on, uses configured AI (${caps.join(" & ") || "verified"}). Every AI claim is checked against your text.`;
+  } else {
+    $("#llm-note").textContent = "Offline rules engine active (PDF/DOCX/TXT, WhatsApp text & browser mic work offline; audio files & image OCR need an AI key).";
   }
 }).catch(() => { $("#health").lastElementChild.textContent = "API unreachable"; $("#health").className = "badge warn"; });
 

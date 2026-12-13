@@ -284,6 +284,31 @@ def test_transcribe_auto_detects_hinglish_en_in_and_en_us(monkeypatch):
     assert all("Auto-detect" in p for p in seen_prompts)
 
 
+def test_ocr_strips_think_tags_and_reads_whatsapp_images(monkeypatch):
+    import io, zipfile, httpx
+
+    def fake_ocr_post(self, payload):
+        return httpx.Response(200, json={"choices": [{"message": {"content": "<think>reading image...</think>\n```txt\nNeed a website. Budget Rs. 55,000.\n```"}}]})
+
+    monkeypatch.setenv("LLM_API_KEY", "k")
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.setattr(llm.OpenAICompatible, "_post", fake_ocr_post)
+    assert llm.ocr(b"img", "image/png") == "Need a website. Budget Rs. 55,000."
+
+    # Build a WhatsApp .zip containing a chat .txt + attached screenshot .jpg
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("_chat.txt", "04/12/2026, 10:15 am - Meera Shah: IMG-20261204-WA0003.jpg (file attached)\n04/12/2026, 10:16 am - Rahul: OK")
+        z.writestr("IMG-20261204-WA0003.jpg", b"\xff\xd8fakejpg")
+    text, media = chat.from_upload("wa.zip", buf.getvalue())
+    assert "IMG-20261204-WA0003.jpg" in media
+    r = chat.review_chat(text, audio=media)
+    img_msgs = [m for m in r.messages if m.kind == "image"]
+    assert img_msgs and "55,000" in img_msgs[0].text
+    assert any(i.slot == "budget" and i.value == "Rs. 55,000" for i in r.review.items)
+    assert any("screenshot(s) read by AI" in w for w in r.review.warnings)
+
+
 def test_devanagari_mic_variants_and_verb_do():
     from app.engine import hinglish, pipeline
     assert "hata do" in hinglish.romanize_voice("लॉगिन हटा दो")

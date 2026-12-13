@@ -74,8 +74,13 @@ async function syncProject(p, { quiet = false } = {}) {
       try {
         const mail = await openEnvelope(p.privateKey, m.envelope);
         if (/forwarding-noreply@google\.com/i.test(mail.email || "")) {  // Gmail asks to confirm auto-forwarding
-          const code = (mail.messages.map((x) => x.text).join(" ").match(/confirmation code:\s*(\d{6,12})/i) || [])[1];
-          p.notice = code ? `Gmail forwarding confirmation code: ${code}. Paste it in Gmail to finish setting up the filter.` : "Gmail sent a forwarding confirmation: open Gmail's settings to approve it.";
+          const full = mail.messages.map((x) => x.text).join(" ");
+          const code = (full.match(/confirmation code[:\s#]*(\d{6,12})/i) || [])[1];
+          const url = (full.match(/https:\/\/[\w.-]*\.google\.com\/[^\s<>"]+/i) || [])[0];
+          p.notice = code
+            ? `Gmail forwarding confirmation code: ${code}. Paste it in Gmail to finish setting up the filter.`
+            : "Gmail sent a forwarding confirmation: approve it in Gmail's forwarding settings.";
+          if (url) p.noticeUrl = url;
         } else {
           for (const x of mail.messages) {
             if (x.forwarder && x.email && !p.myEmails.includes(x.email)) p.myEmails.push(x.email);  // you forwarded it: that address is yours
@@ -143,20 +148,22 @@ function closeSync() { if (dlg.open) dlg.close(); }
 
 async function openSync(projectId) {
   syncState.open = projectId || null;
-  renderSync();
+  renderSync({ force: true });
   if (!dlg.open) dlg.showModal();
   syncState.projects.forEach((p) => syncProject(p, { quiet: true }));
 }
 
-function renderSync() {
+function renderSync({ force = false } = {}) {
   if (!dlg.open && !dlg.dataset.ready) { dlg.dataset.ready = "1"; }
+  if (!force && !dlg.open) return;
+  if (!force && dlg.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;
   const p = syncState.projects.find((x) => x.id === syncState.open);
   dlg.innerHTML = `<div class="sync-in">
     <div class="sync-top"><h2 id="sync-h">${p ? `<button type="button" class="chip" id="sy-back">←</button> ${esc(p.name)}` : "Synced conversations"}</h2>
       <button type="button" class="icon-btn" id="sy-x" aria-label="Close">✕</button></div>
     ${p ? projectView(p) : listView()}</div>`;
   dlg.querySelector("#sy-x").onclick = closeSync;
-  dlg.querySelector("#sy-back")?.addEventListener("click", () => { syncState.open = null; renderSync(); });
+  dlg.querySelector("#sy-back")?.addEventListener("click", () => { syncState.open = null; renderSync({ force: true }); });
   wire(p);
 }
 
@@ -184,7 +191,7 @@ function projectView(p) {
   const on = syncState.config?.enabled;
   const last = p.messages.slice(-40).reverse();
   return `
-    ${p.notice ? `<p class="sync-warn">🔔 ${esc(p.notice)} <button type="button" class="chip" id="sy-dismiss">Done</button></p>` : ""}
+    ${p.notice ? `<p class="sync-warn">🔔 ${esc(p.notice)}${p.noticeUrl ? ` <a href="${esc(p.noticeUrl)}" target="_blank" rel="noopener">Confirm ↗</a>` : ""} <button type="button" class="chip" id="sy-dismiss">Done</button></p>` : ""}
     <div class="sync-ways">
       <section class="sync-way"><h3>📧 Email</h3>${on ? `
         <p class="small">This project's private address. Only mail sent to it is synced:</p>
@@ -209,14 +216,14 @@ function projectView(p) {
     </div>
     <h3 class="sync-h3">Conversation <span class="muted small">${p.lastSync ? "· synced " + ago(p.lastSync) : ""}</span></h3>
     <ol class="sync-tl">${last.map((m) => `<li class="${m.email && p.myEmails.includes(m.email) ? "me" : ""}">
-      <span class="sync-ch" title="${m.channel}">${m.channel === "email" ? "📧" : m.kind === "voice" ? "🎤" : "💬"}</span>
+      <span class="sync-ch" title="${m.channel}">${m.channel === "email" ? "📧" : m.kind === "voice" ? "🎤" : m.kind === "image" ? "🖼️" : "💬"}</span>
       <div><span class="small muted"><b>${esc(m.sender)}</b> · ${esc(m.time || fmtTime(m.iso))}${m.subject ? ` · ${esc(m.subject)}` : ""}</span>
       <p>${esc(m.text.length > 280 ? m.text.slice(0, 280) + "…" : m.text)}</p></div></li>`).join("") || `<li class="muted small">Nothing yet. Send an email to the address above or add the WhatsApp chat.</li>`}</ol>`;
 }
 const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString(); };
 
 function wire(p) {
-  dlg.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => { syncState.open = b.dataset.open; renderSync(); }));
+  dlg.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => { syncState.open = b.dataset.open; renderSync({ force: true }); }));
   dlg.querySelector("#sy-new")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = $("#sy-name").value.trim(), me = $("#sy-me").value.trim().toLowerCase();
@@ -224,22 +231,22 @@ function wire(p) {
     const keys = await newKeys();
     const np = { id: randomId(), name, myEmails: me ? [me] : [], privateKey: keys.privateKey, publicKey: keys.publicKey,
       syncKey: hex(crypto.getRandomValues(new Uint8Array(32))), messages: [], created: Date.now(), address: "" };
-    await idbPut(np); syncState.projects.push(np); syncState.open = np.id; renderSync();
-    if (syncState.config?.enabled) { try { await register(np); renderSync(); } catch (err) { toast(err.message); } }
+    await idbPut(np); syncState.projects.push(np); syncState.open = np.id; renderSync({ force: true });
+    if (syncState.config?.enabled) { try { await register(np); renderSync({ force: true }); } catch (err) { toast(err.message); } }
     if (pendingShare) { const f = pendingShare; pendingShare = null; await addWhatsApp(np, f); }
   });
   if (!p) return;
   dlg.querySelector("#sy-copy")?.addEventListener("click", () => copy(p.address, "Address"));
   dlg.querySelector("#sy-now")?.addEventListener("click", () => syncProject(p));
   dlg.querySelector("#sy-review")?.addEventListener("click", () => reviewProject(p.id).catch((e) => toast(e.message)));
-  dlg.querySelector("#sy-dismiss")?.addEventListener("click", async () => { p.notice = ""; await idbPut(p); renderSync(); });
+  dlg.querySelector("#sy-dismiss")?.addEventListener("click", async () => { p.notice = ""; p.noticeUrl = ""; await idbPut(p); renderSync({ force: true }); });
   dlg.querySelector("#sy-wa")?.addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) addWhatsApp(p, f).catch((err) => toast(err.message)); });
   dlg.querySelector("#sy-del")?.addEventListener("click", async () => {
     if (!confirm(`Delete “${p.name}”? Its messages are removed from this browser and its address stops working.`)) return;
     try { if (syncState.config?.enabled) await api(`/api/sync/projects/${p.id}/delete`, { sync_key: p.syncKey }); } catch {}
     await idbDel(p.id); syncState.projects = syncState.projects.filter((x) => x.id !== p.id); syncState.open = null;
     if (state.source?.project === p.id) state.source.project = null;
-    renderSync();
+    renderSync({ force: true });
   });
 }
 
@@ -266,13 +273,20 @@ let pendingShare = null;
         o.onsuccess = () => { const r = o.result.transaction("files", "readwrite").objectStore("files"); const g = r.get("latest"); g.onsuccess = () => { r.delete("latest"); res(g.result); }; g.onerror = () => res(null); };
         o.onerror = () => res(null); });
       if (rec?.file) {
-        pendingShare = rec.file;
-        await openSync();
-        dlg.querySelector(".sync-in").insertAdjacentHTML("afterbegin", `<p class="sync-warn">💬 <b>${esc(rec.name)}</b> received. Pick the project it belongs to, or create one.</p>`);
-        dlg.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", async () => {
-          const pr = syncState.projects.find((x) => x.id === b.dataset.open); const f = pendingShare; pendingShare = null;
-          if (pr && f) await addWhatsApp(pr, f).catch((e) => toast(e.message));
-        }, { once: true }));
+        const fname = (rec.name || rec.file.name || "").toLowerCase();
+        const isMedia = /\.(opus|ogg|m4a|mp3|wav|aac|amr|webm|png|jpe?g|webp|pdf|docx)$/i.test(fname)
+          || /^(audio|image)\//.test(rec.file.type || "");
+        if (isMedia && window.importIntakeFile) {
+          window.importIntakeFile(rec.file, null);
+        } else {
+          pendingShare = rec.file;
+          await openSync();
+          dlg.querySelector(".sync-in").insertAdjacentHTML("afterbegin", `<p class="sync-warn">💬 <b>${esc(rec.name)}</b> received. Pick the project it belongs to, or create one.</p>`);
+          dlg.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", async () => {
+            const pr = syncState.projects.find((x) => x.id === b.dataset.open); const f = pendingShare; pendingShare = null;
+            if (pr && f) await addWhatsApp(pr, f).catch((e) => toast(e.message));
+          }, { once: true }));
+        }
       }
     }
   }

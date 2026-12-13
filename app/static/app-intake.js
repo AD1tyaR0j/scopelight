@@ -83,6 +83,15 @@ composer.addEventListener("drop", (e) => {
   const f = e.dataTransfer?.files?.[0];
   if (f) { e.preventDefault(); importFile(f, null); }
 });
+req.addEventListener("paste", (e) => {
+  const item = [...(e.clipboardData?.items || [])].find((it) => it.kind === "file" && it.type.startsWith("image/"));
+  const file = item?.getAsFile();
+  if (!file) return;
+  e.preventDefault();
+  const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
+  importFile(new File([file], file.name || `screenshot.${ext}`, { type: file.type }), "doc");
+});
+window.importIntakeFile = importFile;
 
 /* ---------- provenance: source card, markers in the original, tags on items ---------- */
 const _renderBeforeIntake = render;
@@ -146,7 +155,7 @@ function decorateChat(r, d) {
       state.source.data = nd; showImported(nd.review);
     } catch (err) { toast(err.message); }
   });
-  const icon = (m) => (m.channel === "email" ? "📧 " : m.kind === "voice" ? "🎤 " : "");
+  const icon = (m) => (m.channel === "email" ? "📧 " : m.kind === "voice" ? "🎤 " : m.kind === "image" ? "🖼️ " : "");
   insertMarkers(fromClient.map((m) => ({ pos: m.start, id: `msg-${m.i}`, html: `${icon(m)}${esc(m.sender)} · ${esc(m.time)}` })));
   tagItems((it) => { const m = msgs[d.item_message[it.id]]; return m ? `${icon(m)}${m.time}` : null; });
 }

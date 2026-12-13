@@ -259,7 +259,7 @@ class ChatMessage(BaseModel):
     sender: str
     time: str
     text: str
-    kind: Literal["text", "voice"] = "text"
+    kind: Literal["text", "voice", "image"] = "text"
     from_client: bool
     start: Optional[int] = None
     end: Optional[int] = None
@@ -435,7 +435,7 @@ class ConvMessage(BaseModel):
     time: str = Field("", max_length=60)
     iso: Optional[str] = Field(None, max_length=40)
     text: str = Field(..., max_length=MAX_CHARS)
-    kind: Literal["text", "voice"] = "text"
+    kind: Literal["text", "voice", "image"] = "text"
     channel: Literal["whatsapp", "email"] = "email"
 
 
