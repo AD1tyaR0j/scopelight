@@ -27,7 +27,9 @@ MEDIA_OMITTED = re.compile(r"^\s*(?:<media omitted>|(?:audio|image|video|sticker
                            r"this message was deleted|you deleted this message|null)\s*$", re.I)
 SINGLE = {"deadline", "budget", "revisions", "project_type", "platform"}
 MAX_VOICE_NOTES = 8
+MAX_CHAT_IMAGES = 5
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
+IMAGE_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
 
 def _clean(s: str) -> str:
@@ -90,7 +92,7 @@ def _transcribe(audio: bytes, name: str) -> str | None:
 
 
 def from_upload(filename: str, data: bytes) -> tuple[str, dict[str, bytes]]:
-    """Return the chat text and any audio files from a .txt or a WhatsApp 'export with media' .zip."""
+    """Return the chat text and any audio/image media files from a .txt or a WhatsApp 'export with media' .zip."""
     if filename.lower().endswith(".zip") or data[:2] == b"PK":
         try:
             z = zipfile.ZipFile(io.BytesIO(data))
@@ -101,12 +103,13 @@ def from_upload(filename: str, data: bytes) -> tuple[str, dict[str, bytes]]:
             raise ValueError("No chat .txt file inside the .zip. In WhatsApp use More > Export chat.")
         main = next((n for n in txts if "chat" in n.lower()), txts[0])
         text = z.read(main).decode("utf-8", errors="replace")
-        audio = {}
+        media = {}
+        allowed = AUDIO_EXT + tuple(IMAGE_MIME)
         for info in z.infolist():
             base = info.filename.rsplit("/", 1)[-1]
-            if base.lower().endswith(AUDIO_EXT) and info.file_size <= MAX_AUDIO_BYTES and len(audio) < 50:
-                audio[base] = z.read(info)
-        return text, audio
+            if base.lower().endswith(allowed) and info.file_size <= MAX_AUDIO_BYTES and len(media) < 50:
+                media[base] = z.read(info)
+        return text, media
     return data.decode("utf-8", errors="replace"), {}
 
 
@@ -117,13 +120,14 @@ def review_chat(text: str, client: str | None = None, audio: dict[str, bytes] | 
         raise ValueError("No WhatsApp messages found. Export the chat from WhatsApp (More > Export chat) and upload the file.")
     audio = audio or {}
     audio_lc = {k.lower(): v for k, v in audio.items()}
-    voice_done = voice_skipped = 0
+    voice_done = voice_skipped = img_done = img_skipped = 0
     voice_errs: list[str] = []
     for m in msgs:
         a = ATTACHED.search(m["text"])
         name = a and _clean((a["a"] or a["b"])).strip()
         m["kind"] = "text"
-        if name and name.lower().endswith(AUDIO_EXT):
+        ext = ("." + name.lower().rsplit(".", 1)[-1]) if name and "." in name else ""
+        if name and ext in AUDIO_EXT:
             m["kind"] = "voice"
             heard, err = None, None
             raw_audio = audio.get(name) if name in audio else audio_lc.get(name.lower())
@@ -137,12 +141,34 @@ def review_chat(text: str, client: str | None = None, audio: dict[str, bytes] | 
                 if err and err != "missing_provider" and err not in voice_errs:
                     voice_errs.append(err)
                 m["text"] = ""
+        elif name and ext in IMAGE_MIME:
+            raw_img = audio.get(name) if name in audio else audio_lc.get(name.lower())
+            if raw_img is not None and llm.ocr_available() and img_done < MAX_CHAT_IMAGES:
+                try:
+                    ocr_txt = hinglish.romanize_voice(llm.ocr(raw_img, IMAGE_MIME[ext]).strip())
+                except llm.LLMError:
+                    ocr_txt = ""
+                if ocr_txt:
+                    m["kind"] = "image"
+                    m["text"] = ocr_txt
+                    img_done += 1
+                else:
+                    img_skipped += 1
+                    m["text"] = ""
+            else:
+                if raw_img is not None:
+                    img_skipped += 1
+                m["text"] = ""
         elif name or MEDIA_OMITTED.match(m["text"]):
             m["text"] = ""
 
     notes = []
     if voice_done:
         notes.append(f"{voice_done} voice note(s) transcribed by AI. Check quotes from voice notes against the audio.")
+    if img_done:
+        notes.append(f"{img_done} screenshot(s) read by AI. Check quotes against the image.")
+    if img_skipped:
+        notes.append(f"{img_skipped} screenshot(s) skipped" + ("" if llm.ocr_available() else ": image OCR needs an AI vision model"))
     if voice_skipped:
         if llm.transcriber() is None:
             why = ": voice notes need an AI provider with speech-to-text (Groq, OpenAI, or Gemini)"

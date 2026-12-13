@@ -44,7 +44,16 @@
             "text/plain",
             ".txt",
             "application/zip",
-            ".zip"
+            ".zip",
+            "audio/*",
+            ".opus",
+            ".ogg",
+            ".m4a",
+            ".mp3",
+            ".wav",
+            "image/png",
+            "image/jpeg",
+            "image/webp"
           ]
         }
       ]

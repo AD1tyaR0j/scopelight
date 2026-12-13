@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0: productivity suite, automatic Hinglish voice, OCR & sync hardening
+
+- **Top 5 workspace upgrades:** Inline call-note overrides (`Confirm`, `Out of scope`, `Missing +` inline editor with `(confirmed by you)` brief labels), unified **My projects** pipeline drawer across guest and signed-in accounts, locked/signed `#s=` proposal baselines in Scope Guard, interactive client **optional add-ons** on `/proposal` with sender-side verification, and passphrase-encrypted `.scopelight` cross-device vaults (PBKDF2 + AES-256-GCM) alongside branded Project Brief and Scope Check PDFs.
+- **Intro & auth/guest flow:** Animated logo intro replays on initial load/reload while skipping repeat replays when navigating between `/app` and `/`; `/login` & `/signup` include **Continue as guest** routing straight to `/`.
+- **Hinglish voice notes & automatic dictation (`Mic: Auto`):** Added Devanagari-to-Hinglish normalizer & offset mapper (`hinglish.py`), Romanized Hinglish speech prompts + Gemini audio fallback (`llm.py`), standalone `POST /api/voice-note` upload, `POST /api/transcribe` with language auto-detection, live `Mic: Auto` switching across **Hinglish (Hi + En)**, **English (IN)**, and **English (US)**, and robust WhatsApp audio filename/bidi cleanup (`chat.py`).
+- **Document, screenshot OCR & E2E sync polish:** Clipboard `Ctrl+V` screenshot OCR paste in the composer, WhatsApp `.zip` screenshot attachment OCR, Qwen `<think>` tag cleanup, CloudMailin/Postmark BCC & Gmail-forwarding header resolution (`Delivered-To`, `X-Original-To`, `X-Forwarded-To`), focus-safe background sync modal updates, and Android share-sheet routing for audio and image files (`129` tests total).
+
 ## 1.3.1: new logo, README
 
 - New hand-drawn logo: a yellow sticky note (the client's request) with green, yellow and dashed-pink highlighter strokes (Confirmed, Unclear, Missing) under a magnifying glass with a green check, two small "light" rays, and a white sticker edge so it reads on dark backgrounds. Used for the favicon, app icons and the navigation; the strokes draw in on load and the lens peeks on hover (off with reduced motion).

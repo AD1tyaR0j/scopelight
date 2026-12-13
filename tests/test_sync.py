@@ -110,3 +110,13 @@ def test_conversation_review_merges_channels(env):
     vals = {(i["slot"], i["value"]) for i in r["review"]["items"]}
     assert ("budget", "Rs. 35,000") in vals and ("budget", "Rs. 30,000") not in vals
     assert {m["channel"] for m in r["messages"]} == {"whatsapp", "email"}
+
+
+def test_cloudmailin_bcc_and_forwarded_headers(env, monkeypatch):
+    monkeypatch.setenv("INBOUND_ADDRESS", "abc@cloudmailin.net")
+    m = sync.normalize({
+        "envelope": {"recipients": [f"abc+{PID}@cloudmailin.net"]},
+        "headers": {"From": "Client <c@example.com>", "To": "me@studio.in", "Delivered-To": [f"abc+{PID}@cloudmailin.net"]},
+        "plain": "Budget Rs. 60,000",
+    })
+    assert sync.project_of(m) == PID
