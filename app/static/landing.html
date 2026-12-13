@@ -8,16 +8,16 @@
   <link rel="icon" href="/static/icon.svg?v=4" type="image/svg+xml">
   <link rel="icon" href="/static/icon-32.png?v=4" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=4">
-  <link rel="manifest" href="/static/manifest.webmanifest?v=5">
+  <link rel="manifest" href="/static/manifest.webmanifest?v=6">
   <meta name="theme-color" content="#fbf8f1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/styles.css?v=6">
+  <link rel="stylesheet" href="/static/styles.css?v=8">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/static/sketch.css?v=6">
+  <link rel="stylesheet" href="/static/sketch.css?v=7">
   <script src="/static/theme.js?v=2"></script>
-  <script src="/static/account.js?v=2"></script>
+  <script src="/static/account.js?v=3"></script>
   <script>
     (function () {
       try {
@@ -25,10 +25,13 @@
         var fromApp = sessionStorage.getItem("sl_to_home");
         if (fromApp) sessionStorage.removeItem("sl_to_home");
         var isBackForward = nav && nav.type === "back_forward";
-        var hasAccess = window.ScopelightAccount && ScopelightAccount.hasAccess();
+        var A = window.ScopelightAccount;
+        var hasAccess = A && A.hasAccess();
         if (matchMedia("(prefers-reduced-motion: reduce)").matches || fromApp || (isBackForward && hasAccess)) {
           document.documentElement.classList.add("sl-no-intro");
         } else {
+          // On cold loads or explicit reloads of /, guests re-enter through Intro -> Login -> Hero.
+          if (A && !A.current()) A.clearGuest();
           if ("scrollRestoration" in history) history.scrollRestoration = "manual";
           if (nav && nav.type === "reload" && location.hash) {
             history.replaceState(null, "", location.pathname + location.search);
@@ -40,7 +43,7 @@
     })();
   </script>
   <noscript><style>.sl-intro{display:none!important}</style></noscript>
-  <script src="/static/intro.js?v=7" defer></script>
+  <script src="/static/intro.js?v=8" defer></script>
   <script src="/static/fx.js?v=2" defer></script>
 </head>
 <body>

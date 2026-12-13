@@ -35,9 +35,14 @@
   if (isLanding) markNav('a[href^="/app"]', "sl_from_home");
   else markNav('a[href="/"], a[href^="/#"]', "sl_to_home");
 
+  function authUrl() {
+    var next = isLanding ? (location.pathname + location.search + location.hash) : "/";
+    return "/login?next=" + encodeURIComponent(next);
+  }
+
   if (!intro || root.classList.contains("sl-no-intro")) {
     if (needsAuth()) {
-      location.replace("/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash));
+      location.replace(authUrl());
       return;
     }
     root.classList.remove("sl-intro-lock");
@@ -56,8 +61,8 @@
       // Fade only the inner content while the paper/chalkboard layer stays opaque until /login paints.
       intro.classList.add("to-auth");
       intro.setAttribute("aria-hidden", "true");
-      var next = encodeURIComponent(location.pathname + location.search + location.hash);
-      setTimeout(function () { location.replace("/login?next=" + next); }, 220);
+      var url = authUrl();
+      setTimeout(function () { location.replace(url); }, 220);
       return;
     }
     if (isLanding && !location.hash) {
