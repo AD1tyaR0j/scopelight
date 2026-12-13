@@ -100,7 +100,7 @@ Inside `/app`, the top composer card supports **6 ways** to bring client context
 3. **Document or screenshot (`PDF / Word / image`):** Upload `.pdf`, `.docx`, `.png`, `.jpg`, `.webp`, `.txt`, `.md` — or **drag-and-drop** any file onto the composer — or **press `Ctrl+V`** inside the text box to OCR a pasted screenshot straight from your clipboard. PDFs cite page numbers (`Page 1`, `Page 2`); `.docx` files cite headings/sections.
 4. **Voice note (`.opus / .mp3 / .m4a / .ogg / .wav / .webm`):** Upload standalone English or Hinglish voice notes for transcription + grounded review.
 5. **Live voice dictation (`Mic` button):** Click the microphone icon inside the textarea. Choose **`Mic: Auto (detect voice)`** (default) to automatically detect and switch live across **Hinglish (Hi + En)**, **English (IN)**, and **English (US)**, or select a specific dialect manually. Falls back to recorded upload if your browser doesn't support live speech recognition.
-6. **Synced conversations (`Synced conversations` modal):** Create a private project-specific email address (`<inbound>+<project-id>@…`) to BCC, forward, or Gmail-filter a client email thread, and/or merge WhatsApp exports into one chronological end-to-end encrypted timeline.
+6. **Synced conversations (`Synced conversations` modal):** Create a private project-specific email address (`<inbound>+<project-id>@…`) to BCC, forward, or Gmail-filter a client email thread, and/or merge WhatsApp exports into one chronological timeline (with synced mail encrypted on arrival for your browser's public key).
 
 > **Optional AI Assist toggle:** Disabled when no `LLM_API_KEY` is set—Scopelight runs offline using deterministic rules. When configured, toggle **AI assist** on to extract nuanced phrasing with strict code verification (`0` invented facts allowed).
 
@@ -187,7 +187,7 @@ Scopelight is built **offline-first**. Every core intake, brief, estimation, pro
   <tr>
     <td width="50%" align="center">
       <img src="screenshots/8-sync.png" alt="Synced client conversation combining emails and WhatsApp"><br>
-      <sub><b>Synced Conversations</b> — End-to-end encrypted email + WhatsApp timeline</sub>
+      <sub><b>Synced Conversations</b> — Encrypted-on-arrival email + WhatsApp timeline</sub>
     </td>
     <td width="50%" align="center">
       <img src="screenshots/9-proposal.png" alt="Proposal page with done-when checks and milestones"><br>
@@ -237,7 +237,7 @@ Scopelight is built **offline-first**. Every core intake, brief, estimation, pro
 - **Hinglish &amp; Devanagari support (`hinglish.py`, `rules.py`, `estimate.py`):** Native Devanagari-to-Hinglish normalization with exact span mapping back to the original script; rules cover Hindi/Hinglish hedges (*"soch raha hoon"*, *"shayad"*), deferrals (*"discuss kar lete hain"*), exclusions (*"nahi chahiye"*, *"hata do"*), budgets (*"35 hazar"* / *"पैंतीस हजार"*), and relative dates (*"agle hafte"*).
 - **Voice notes &amp; `Mic: Auto` (`/api/voice-note`, `/api/transcribe`):** Standalone voice note upload plus live browser dictation (`Mic: Auto`) that detects and switches dynamically across **Hinglish (Hi + En)**, **English (IN)**, and **English (US)**.
 - **Documents &amp; Screenshot OCR (`/api/document`):** PDF page citations, `.docx` section citations (headings aren't mistaken for requirements), up to `60,000` characters, and **direct `Ctrl+V` clipboard screenshot paste** + drag-and-drop OCR with `<think>` tag cleanup and repeated-line deduplication.
-- **End-to-End Encrypted Email Sync (`/api/sync/*`, `/api/inbound/{secret}`, `/api/conversation`):** Browser generates non-extractable RSA-OAEP 2048 keys in IndexedDB; Postmark &amp; CloudMailin webhooks (including `Delivered-To`, `X-Original-To`, `X-Forwarded-To`, and BCC routing + Gmail forwarding confirmations) encrypt mail on arrival with AES-256-GCM before storing temporarily until acknowledged.
+- **Encrypted-on-Arrival Email Sync (`/api/sync/*`, `/api/inbound/{secret}`, `/api/conversation`):** Browser generates an RSA-OAEP 2048-bit key pair in IndexedDB (private key non-extractable, public key registered with the server); Postmark &amp; CloudMailin webhooks (including `Delivered-To`, `X-Original-To`, `X-Forwarded-To`, and BCC routing + Gmail forwarding confirmations) encrypt inbound mail on arrival with AES-256-GCM + RSA-OAEP before storing temporarily as ciphertext until acknowledged.
 
 </details>
 
@@ -273,7 +273,7 @@ flowchart LR
 | **Template brief from confirmed items** | The generated brief cannot contain details that weren't explicitly confirmed in the input or noted on a call. |
 | **Missing = fixed 11-field schema** | Deterministic coverage—no model can silently forget or invent what counts as missing. |
 | **Rules engine first, AI optional** | Works offline with zero keys, identical output on repeat runs, and graceful fallback on rate limits. |
-| **Server keeps nothing readable** | Accounts, projects, and `.scopelight` vaults live in the browser; synced emails exist only as ciphertext until fetched. |
+| **Server stores nothing readable** | Accounts, projects, and `.scopelight` vaults live in the browser; inbound emails are encrypted on arrival for your browser's public key and stored only as ciphertext until fetched. |
 
 **Tech Stack:** Python 3.12 · FastAPI · Pydantic v2 · httpx · pypdf · cryptography · Vanilla HTML/CSS/JS · Web Crypto API · IndexedDB · pytest · Docker · GitHub Actions
 
@@ -466,7 +466,7 @@ app/
 ├── main.py             # FastAPI routes, rate limiting, security headers, static UI
 ├── engine/             # rules, lexicon, verifier, Hinglish/Devanagari normalizer, LLM client,
 │                       # agent, chat/voice intake, documents/OCR, estimate, scope guard,
-│                       # proposal & seal, E2E sync, evaluation
+│                       # proposal & seal, encrypted email sync, evaluation
 └── static/             # intro gate (intro.js), auth/guest (/login, /signup), landing,
                         # workspace (9 tabs, My projects drawer, .scopelight vault, Mic: Auto,
                         # clipboard OCR), eval dashboard, /answer form, /proposal sign-off,
@@ -486,7 +486,7 @@ screenshots/            # UI screenshots featured in this README
 | Horizon | Focus | Planned Deliverables |
 | :--- | :--- | :--- |
 | **Next (`v1.5`)** | **Extraction Precision & Scanned PDFs** | Close the remaining unseen `confirmed_precision` gap (`84% → 90%+`) across cross-clause alternatives (`"website or maybe an app"`); add client-side PDF.js page rasterization so scanned image-only PDFs feed directly into OCR without manual screenshots. |
-| **Near-Term (`v1.6`)** | **Richer Regional Voice & Vault Portability** | Extend rules and voice normalization to additional Indian languages (Marathi, Tamil, Bengali, Gujarati code-switching); add optional passphrase-wrapped sync-key backup inside `.scopelight` vaults so synced conversations migrate cleanly across devices while preserving E2E privacy. |
+| **Near-Term (`v1.6`)** | **Richer Regional Voice & Vault Portability** | Extend rules and voice normalization to additional Indian languages (Marathi, Tamil, Bengali, Gujarati code-switching); add optional passphrase-wrapped sync-key backup inside `.scopelight` vaults so synced conversations migrate cleanly across devices while keeping sync keys browser-only. |
 | **Mid-Term** | **Invoice Handoff & Team Workspaces** | One-click milestone invoice & payment-schedule exports generated straight from signed `#s=` proposals; shared agency workspaces for small teams with role handoff between intake, estimation, and delivery. |
 | **Long-Term** | **Direct Messaging & Accuracy Telemetry** | Optional webhook connectors (WhatsApp Business / Slack / Linear brief push) plus opt-in anonymized failure logging to turn real freelancer overrides into new regression fixtures safely. |
 
@@ -494,7 +494,7 @@ screenshots/            # UI screenshots featured in this README
 
 ## 🛡️ Responsible design & disclosure
 
-- **Privacy:** The server persists no readable client data. Accounts, saved projects, call overrides, and encrypted `.scopelight` vault backups live in the browser; synced mail is stored only as ciphertext until fetched; AI assist runs only when explicitly enabled.
+- **Privacy:** The server persists no readable client data. Accounts, saved projects, call overrides, and encrypted `.scopelight` vault backups live in the browser; synced mail is encrypted on arrival for your browser's public key and stored only as ciphertext until fetched (inbound mail arrives at the server webhook before encryption); AI assist runs only when explicitly enabled.
 - **Security:** Client requests are strictly treated as untrusted data; labels are recomputed in code; proposals are HMAC-sealed; endpoints are IP rate-limited; containers run as a non-root user.
 - **Accessibility:** Status text labels and explicit `Confirmed by you` markers accompany every color; keyboard navigation, ARIA live regions, visible focus rings, custom themed scrollbars, and `prefers-reduced-motion` are supported.
 - **Human oversight:** Every generated brief, question, estimate, proposal, and change request is an editable draft—Scopelight never contacts a client automatically.
