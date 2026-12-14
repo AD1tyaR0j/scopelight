@@ -15,6 +15,7 @@
   <img src="https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/offline--first-no%20API%20key%20required-2ea44f" alt="Offline-first">
+  <a href="#-datasets-and-accuracy"><img src="https://img.shields.io/badge/held--out%20accuracy-86.8%25%20EN%20%7C%2093.9%25%20Hinglish-2ea44f" alt="Held-out accuracy: 86.8% English, 93.9% Hinglish"></a>
 </p>
 
 <p align="center">
@@ -46,6 +47,8 @@
 <p align="center">
   <img src="screenshots/1-hero.png" alt="Scopelight landing page: a hand-drawn crowd of clients, a vague request and a confirmed answer" width="90%">
 </p>
+
+> **Held-out accuracy (never used for tuning):** **`86.8%`** field accuracy on unseen English (`Fresh`, n=20) and **`93.9%`** on held-out `Hinglish B` (n=15), with **`100%` grounding** and **`0` invented facts** across all sets. Confirmed precision on unseen requests currently sits at `65–84%` (target `90%`); labels are AI-assisted and disclosed. See [Datasets and accuracy](#-datasets-and-accuracy) or the [live `/eval` dashboard](https://scopelight.onrender.com/eval).
 
 ---
 
