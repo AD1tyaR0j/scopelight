@@ -20,6 +20,54 @@
   }
   function norm(email) { return String(email || "").trim().toLowerCase(); }
 
+  var DEMO_EMAIL = "demo@scopelight.app";
+  var DEMO_USER = {
+    name: "Demo User",
+    salt: "faa95b6a3baebbd9a4faa978cfc63317",
+    hash: "fd6fb6ded72f672af3bfe156e37f5aca953674cafa9890d2fc757133ed3781ee",
+    created: 1796000000000,
+  };
+  function ensureDemo() {
+    var users = read(USERS, {});
+    if (!users[DEMO_EMAIL]) {
+      users[DEMO_EMAIL] = Object.assign({}, DEMO_USER);
+      write(USERS, users);
+    }
+    try {
+      if (localStorage.getItem(BRIEFS + DEMO_EMAIL) === null) {
+        var now = Date.now();
+        write(BRIEFS + DEMO_EMAIL, [
+          {
+            id: "demo-bakery",
+            title: "Priya · Hi! We need a website for our bakery. 5 pages: Home,…",
+            client: "Priya",
+            text: "Hi! We need a website for our bakery.\n- 5 pages: Home, About, Menu, Gallery, Contact, maybe a blog\n- Contact form and Google Maps\n- No login needed\nLaunch by 15 March 2027. Budget is Rs. 40,000.\nWe will provide all photos and the logo. Use WordPress.\nFinal approval by our owner Priya. 2 rounds of revisions included.\nWe already have the domain sweetcrumbs.in.",
+            brief: "# Project brief\n\n- **Project type:** Website (\"website for our bakery\")\n- **Pages:** Home, About, Menu, Gallery, Contact\n- **Features:** Contact form, Google Maps\n- **Out of scope:** Login (\"No login needed\")\n- **Deadline:** 15 March 2027\n- **Budget:** Rs. 40,000\n- **Platform:** WordPress\n- **Approver:** Priya\n- **Revisions:** 2 rounds\n- **Hosting / domain:** sweetcrumbs.in",
+            confirmed: 10,
+            stage: "proposal",
+            overrides: [],
+            saved: now - 864e5,
+            updated: now - 864e5,
+          },
+          {
+            id: "demo-yoga",
+            title: "Rohan · Hey! Need a modern website for my yoga studio asap…",
+            client: "Rohan",
+            text: "Hey! Need a modern website for my yoga studio asap. Something clean and simple, maybe with online booking. Budget should be affordable. Can you start soon?",
+            brief: "# Project brief\n\n- **Project type:** Website (\"website for my yoga studio\")\n- **Design direction:** Modern, clean and simple",
+            confirmed: 2,
+            stage: "intake",
+            overrides: [],
+            saved: now - 36e5,
+            updated: now - 36e5,
+          },
+        ]);
+      }
+    } catch (e) {}
+    return users;
+  }
+  ensureDemo();
+
   var Account = {
     available: function () {
       if (!(window.crypto && crypto.subtle)) return false;
@@ -33,7 +81,7 @@
     hasAccess: function () { return Boolean(this.current() || this.isGuest()); },
     async signUp(name, email, password) {
       email = norm(email);
-      var users = read(USERS, {});
+      var users = ensureDemo();
       if (users[email]) throw new Error("An account with this email already exists in this browser. Log in instead.");
       var salt = hex(crypto.getRandomValues(new Uint8Array(16)));
       users[email] = { name: String(name).trim(), salt: salt, hash: await hash(password, salt), created: Date.now() };
@@ -44,7 +92,8 @@
     },
     async logIn(email, password) {
       email = norm(email);
-      var u = read(USERS, {})[email];
+      var users = ensureDemo();
+      var u = users[email] || (email === DEMO_EMAIL ? DEMO_USER : null);
       if (!u || (await hash(password, u.salt)) !== u.hash) throw new Error("Email or password is incorrect.");
       this.clearGuest();
       write(SESSION, { email: email, name: u.name });

@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/styles.css?v=8">
+  <link rel="stylesheet" href="/static/styles.css?v=9">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Kalam:wght@400;700&display=swap">
   <link rel="stylesheet" href="/static/sketch.css?v=7">
   <script src="/static/theme.js?v=2"></script>
-  <script src="/static/account.js?v=3"></script>
+  <script src="/static/account.js?v=4"></script>
 </head>
 <body class="auth-body">
   <main class="auth">
@@ -92,6 +92,10 @@
           <p class="auth-error" id="error" role="alert" hidden></p>
           <button type="submit" class="primary btn-lg auth-submit" id="submit">Log in</button>
           <button type="button" class="auth-guest-btn" id="guest-btn" data-guest-enter>Continue as guest →</button>
+          <div class="auth-demo small muted" data-only="login">
+            <span>Demo ID: <code>demo@scopelight.app</code> · Pass: <code>Scope@2026</code></span>
+            <button type="button" class="chip" id="demo-fill">Fill demo</button>
+          </div>
         </form>
 
         <p class="auth-foot small muted" id="foot">New here? <a href="/signup" data-go="signup">Create an account</a></p>
@@ -153,6 +157,13 @@
       var p = $("#password"), show = p.type === "password";
       p.type = show ? "text" : "password";
       this.setAttribute("aria-pressed", String(show)); this.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    });
+    $("#demo-fill")?.addEventListener("click", function () {
+      $("#email").value = "demo@scopelight.app";
+      $("#password").value = "Scope@2026";
+      sync();
+      showError("");
+      $("#submit").focus();
     });
 
     var LEVELS = ["Too short", "Weak", "Okay", "Good", "Strong"];

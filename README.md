@@ -87,7 +87,7 @@ When a client writes something like *"Need a modern website for my yoga studio a
 
 1. **Animated Intro (`/`):** Opening the site plays the animated Scopelight notebook logo intro (click the logo or press `Esc` to skip immediately; skipped automatically with `prefers-reduced-motion`).
 2. **Account / Guest Gate (`/login` & `/signup`):**
-   - **Create an account or Log in** (stored locally in your browser via Web Crypto **PBKDF2** salted hashing—nothing is sent to any server), **or** click **`Continue as guest →`** to explore every core feature without creating an account.
+   - **Log in with the built-in Demo Account** (`demo@scopelight.app` / `Scope@2026`, pre-loaded with sample saved briefs, or tap **Fill demo**), **create a new account** (stored locally in your browser via Web Crypto **PBKDF2** salted hashing—nothing is sent to any server), **or** click **`Continue as guest →`** to explore every core feature without creating an account.
    - Logging in, signing up, or continuing as a guest lands you cleanly on the **Hero landing page (`/`)**.
 3. **Hero Landing Page (`/`):** Scroll through real phrase examples (`#problem`, `#how`, `#trust`), toggle **Paper Light / Chalkboard Dark** theme in the top bar, click **`▶ Watch the guided demo`** to see a 7-step automated walkthrough, or click **`Open the app` / `Try it now`** to enter `/app`.
    - Returning from `/app` to `/` via **About** or the **Scopelight** logo skips replaying the intro; reloading `/` as a guest restarts the **Intro → Login → Hero** sequence cleanly.
