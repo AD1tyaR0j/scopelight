@@ -21,10 +21,13 @@
 <p align="center">
   <strong>Live Links:</strong>
   <a href="https://scopelight.onrender.com">🌐 scopelight.onrender.com</a> ·
+  <a href="https://scopelight.onrender.com/login">🔑 Demo Login</a> ·
   <a href="https://scopelight.onrender.com/app">📝 Workspace</a> ·
   <a href="https://scopelight.onrender.com/app?demo=1">✨ Guided Demo</a> ·
   <a href="https://scopelight.onrender.com/eval">📊 Accuracy Dashboard</a>
 </p>
+
+> **Built-in Demo Account (`/login`):** Email / ID: **`demo@scopelight.app`** · Password: **`Scope@2026`** *(or click **Fill demo** on the login page, or **Continue as guest →** without an account).*
 
 <p align="center">
   <sub>
@@ -307,7 +310,14 @@ uvicorn app.main:app --reload
 - **Accuracy dashboard:** http://localhost:8000/eval
 - **Interactive API docs:** http://localhost:8000/api/docs
 
-> **Sample fixtures:** Ready-to-test files live in [`tests/fixtures/`](tests/fixtures/) — `whatsapp_chat.zip` (with a voice note), `brief.pdf`, and `brief.docx`.
+#### 🔑 Demo Login Credentials (works on any browser / device)
+
+| Field | Value | Notes |
+| :--- | :--- | :--- |
+| **Email (ID)** | `demo@scopelight.app` | Pre-seeded local browser account (also clickable via **Fill demo** on `/login`) |
+| **Password** | `Scope@2026` | Includes 2 sample saved projects in **📁 Projects** (`Demo User`) |
+
+> Prefer no login? Click **`Continue as guest →`** on `/login` for full access to all core features. Sample test files also live in [`tests/fixtures/`](tests/fixtures/) — `whatsapp_chat.zip` (with a voice note), `brief.pdf`, and `brief.docx`.
 
 ---
 
